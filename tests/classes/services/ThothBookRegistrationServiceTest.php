@@ -18,11 +18,18 @@ namespace APP\plugins\generic\thoth\tests\classes\services;
 
 require_once __DIR__ . '/../../../vendor/autoload.php';
 
+use APP\monograph\Chapter;
+use APP\monograph\ChapterDAO;
 use APP\plugins\generic\thoth\classes\exceptions\ThothRegistrationException;
 use APP\plugins\generic\thoth\classes\factories\ThothBookFactory;
+use APP\plugins\generic\thoth\classes\factories\ThothChapterFactory;
+use APP\plugins\generic\thoth\classes\pkp\OmpMetadataSource;
 use APP\plugins\generic\thoth\classes\repositories\ThothBookRepository;
+use APP\plugins\generic\thoth\classes\repositories\ThothChapterRepository;
+use APP\plugins\generic\thoth\classes\repositories\ThothWorkRelationRepository;
 use APP\plugins\generic\thoth\classes\services\ThothAbstractService;
 use APP\plugins\generic\thoth\classes\services\ThothBookRegistrationService;
+use APP\plugins\generic\thoth\classes\services\ThothChapterService;
 use APP\plugins\generic\thoth\classes\services\ThothContributionService;
 use APP\plugins\generic\thoth\classes\services\ThothFrontcoverService;
 use APP\plugins\generic\thoth\classes\services\ThothLanguageService;
@@ -36,9 +43,13 @@ use APP\submission\Repository as SubmissionRepository;
 use APP\submission\Submission;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Facades\DB;
+use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PKP\db\DAORegistry;
+use PKP\db\DAOResultFactory;
 use PKP\tests\PKPTestCase;
 use RuntimeException;
+use ThothApi\GraphQL\Client;
 use ThothApi\GraphQL\Enums\WorkStatus;
 use ThothApi\GraphQL\Inputs\PatchWork;
 
@@ -48,10 +59,16 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
     private Submission $submission;
     private array $steps;
 
+    protected function getMockedDAOs(): array
+    {
+        return ['ChapterDAO'];
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->publication = new Publication();
+        $this->publication->setId(1);
         $this->publication->setData('locale', 'en');
         $this->submission = new Submission();
         $this->steps = [];
@@ -119,16 +136,142 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
         }
     }
 
+    #[DataProvider('chapterFailureStages')]
+    public function testRemovesChaptersFromFailedRegistration(string $stage): void
+    {
+        $failure = new RuntimeException('Registration failed');
+        $client = Mockery::mock(Client::class);
+        $relations = $this->createWorkRelationService($client, $stage, $failure);
+        $client->shouldReceive('deleteWork')->with('chapter-1')->once()->ordered();
+        $client->shouldReceive('deleteWork')->with('chapter-2')->once()->ordered();
+        $client->shouldReceive('deleteWork')->with('work-id')->once()->ordered();
+        $service = $this->createService($stage, $failure, client: $client, workRelations: $relations);
+
+        try {
+            $service->register($this->publication, 'imprint', $this->submission);
+            self::fail('The failure must be propagated.');
+        } catch (RuntimeException $exception) {
+            self::assertSame($failure, $exception, $exception->getMessage());
+        }
+    }
+
+    public static function chapterFailureStages(): array
+    {
+        return [
+            'chapter metadata' => ['chapter metadata'],
+            'chapter relation' => ['chapter relation'],
+            'cover synchronization' => ['cover'],
+        ];
+    }
+
+    public function testReportsFailedDeletionsAndContinuesCompensation(): void
+    {
+        $failure = new RuntimeException('Registration failed');
+        $chapterCleanup = new RuntimeException('Chapter deletion failed');
+        $bookCleanup = new RuntimeException('Book deletion failed');
+        $client = Mockery::mock(Client::class);
+        $relations = $this->createWorkRelationService($client, 'cover', $failure);
+        $client->shouldReceive('deleteWork')->with('chapter-1')->once()->ordered()->andThrow($chapterCleanup);
+        $client->shouldReceive('deleteWork')->with('chapter-2')->once()->ordered();
+        $client->shouldReceive('deleteWork')->with('work-id')->once()->ordered()->andThrow($bookCleanup);
+        $service = $this->createService('cover', $failure, client: $client, workRelations: $relations);
+
+        try {
+            $service->register($this->publication, 'imprint', $this->submission);
+            self::fail('Incomplete compensation must be reported.');
+        } catch (ThothRegistrationException $exception) {
+            self::assertSame($failure, $exception->getPrevious());
+            self::assertSame(
+                ['chapter-1' => $chapterCleanup, 'work-id' => $bookCleanup],
+                $exception->getCompensationFailures()
+            );
+            self::assertStringContainsString('chapter-1', $exception->getMessage());
+            self::assertStringContainsString('work-id', $exception->getMessage());
+        }
+    }
+
+    private function createWorkRelationService(
+        Client $client,
+        string $failedStage,
+        RuntimeException $failure
+    ): ThothWorkRelationService {
+        $chapters = [];
+        foreach ([1, 2] as $sequence) {
+            $chapter = new Chapter();
+            $chapter->setSequence($sequence);
+            $chapters[] = $chapter;
+        }
+        $chapterResults = $this->createStub(DAOResultFactory::class);
+        $chapterResults->method('toArray')->willReturn($chapters);
+        $chapterDao = $this->createStub(ChapterDAO::class);
+        $chapterDao->method('getByPublicationId')->willReturn($chapterResults);
+        DAORegistry::registerDAO('ChapterDAO', $chapterDao);
+
+        $client->shouldReceive('createWork')->times(3)->andReturn('work-id', 'chapter-1', 'chapter-2');
+        $client->shouldReceive('createWorkRelation')->once()->andReturn('relation-1');
+        if ($failedStage === 'chapter relation') {
+            $client->shouldReceive('createWorkRelation')->once()->andThrow($failure);
+        } elseif ($failedStage === 'cover') {
+            $client->shouldReceive('createWorkRelation')->once()->andReturn('relation-2');
+        }
+
+        $source = $this->createStub(OmpMetadataSource::class);
+        $source->method('getPublication')->willReturn($this->publication);
+        $factory = $this->createStub(ThothChapterFactory::class);
+        $factory->method('createFromChapter')->willReturn(new PatchWork());
+        $titles = $this->createStub(ThothTitleService::class);
+        if ($failedStage === 'chapter metadata') {
+            $titles->method('registerByChapter')->willReturnCallback(
+                static function ($chapter, string $chapterId) use ($failure): void {
+                    if ($chapterId === 'chapter-2') {
+                        throw $failure;
+                    }
+                }
+            );
+        }
+        $chapterService = new ThothChapterService(
+            $factory,
+            new ThothChapterRepository($client),
+            $this->createStub(ThothContributionService::class),
+            $this->createStub(ThothPublicationService::class),
+            $titles,
+            $this->createStub(ThothAbstractService::class),
+            $source
+        );
+        return new ThothWorkRelationService(new ThothWorkRelationRepository($client), $chapterService);
+    }
+
+    public function testEscapesWorkIdsInRollbackMessage(): void
+    {
+        $failure = new RuntimeException('Registration failed');
+        $cleanupFailures = ['<chapter>' => new RuntimeException('Deletion failed')];
+        $exception = new ThothRegistrationException('work-id', $failure, $cleanupFailures);
+
+        self::assertStringContainsString('&lt;chapter&gt;', $exception->getMessage());
+        self::assertSame($cleanupFailures, $exception->getCompensationFailures());
+    }
+
     public function testRollsBackLocalWritesWhenPersistenceFails(): void
     {
         $connection = DB::connection();
-        $connection->statement('CREATE TEMPORARY TABLE thoth_registration_test_work_links (work_id TEXT) ENGINE=InnoDB');
+        $table = 'thoth_registration_test_work_links';
+        $connection->statement("CREATE TEMPORARY TABLE {$table} (work_id TEXT) ENGINE=InnoDB");
         $failure = new RuntimeException('Persistence failed after writing');
+        $this->publication->setData('thothUploadFrontcover', false);
+        $this->publication->setData('thothFrontcoverSha256', 'old-hash');
+        $this->publication->setData('thothFrontcoverUrl', 'https://example.org/old-cover');
         $service = $this->createService(
             'persist',
             $failure,
             connection: $connection,
-            persist: fn ($data) => $connection->table('thoth_registration_test_work_links')->insert(['work_id' => $data['thothWorkId']])
+            persist: fn ($data) => $connection->table($table)->insert(['work_id' => $data['thothWorkId']]),
+            syncCover: static function ($publication) use ($connection, $table): ?string {
+                $publication->setData('thothUploadFrontcover', true);
+                $publication->setData('thothFrontcoverSha256', 'new-hash');
+                $publication->setData('thothFrontcoverUrl', 'https://example.org/new-cover');
+                $connection->table($table)->insert(['work_id' => 'cover']);
+                return null;
+            }
         );
 
         try {
@@ -136,10 +279,13 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
             self::fail('The persistence failure must be propagated.');
         } catch (RuntimeException $exception) {
             self::assertSame($failure, $exception);
-            self::assertSame(0, $connection->table('thoth_registration_test_work_links')->count());
+            self::assertSame(0, $connection->table($table)->count());
+            self::assertFalse($this->publication->getData('thothUploadFrontcover'));
+            self::assertSame('old-hash', $this->publication->getData('thothFrontcoverSha256'));
+            self::assertSame('https://example.org/old-cover', $this->publication->getData('thothFrontcoverUrl'));
             self::assertSame(['create', 'metadata', 'persist', 'delete'], $this->steps);
         } finally {
-            $connection->statement('DROP TEMPORARY TABLE thoth_registration_test_work_links');
+            $connection->statement("DROP TEMPORARY TABLE {$table}");
         }
     }
 
@@ -149,7 +295,10 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
         ?RuntimeException $cleanupFailure = null,
         string $status = WorkStatus::ACTIVE,
         ?ConnectionInterface $connection = null,
-        ?\Closure $persist = null
+        ?\Closure $persist = null,
+        ?Client $client = null,
+        ?ThothWorkRelationService $workRelations = null,
+        ?\Closure $syncCover = null
     ): ThothBookRegistrationService {
         $recordStep = function (string $step) use ($failedStage, $failure): void {
             $this->steps[] = $step;
@@ -183,7 +332,11 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
             }
         );
         $frontcover = $this->createMock(ThothFrontcoverService::class);
-        $frontcover->method('sync')->willReturn('cover-warning');
+        if ($failedStage === 'cover') {
+            $frontcover->method('sync')->willThrowException($failure);
+        } else {
+            $frontcover->method('sync')->willReturnCallback($syncCover ?? static fn () => 'cover-warning');
+        }
         $submissions = $this->createMock(SubmissionRepository::class);
         $submissions->method('edit')->willReturnCallback(function ($submission, $data) use ($recordStep, $persist) {
             self::assertSame($this->submission, $submission);
@@ -205,17 +358,22 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
             ThothPublicationService::class,
             ThothReferenceService::class,
             ThothSubjectService::class,
-            ThothWorkRelationService::class,
         ] as $class) {
             $metadataServices[$class] = $this->createMock($class);
             $metadataServices[$class]->expects(
                 in_array($failedStage, ['create', 'metadata'], true) ? $this->never() : $this->once()
             )->method('registerByPublication');
         }
+        if ($workRelations === null) {
+            $workRelations = $this->createMock(ThothWorkRelationService::class);
+            $workRelations->expects(
+                in_array($failedStage, ['create', 'metadata'], true) ? $this->never() : $this->once()
+            )->method('registerByPublication');
+        }
 
         return new ThothBookRegistrationService(
             $factory,
-            $repository,
+            $client === null ? $repository : new ThothBookRepository($client),
             $abstracts,
             $metadataServices[ThothContributionService::class],
             $metadataServices[ThothLanguageService::class],
@@ -223,8 +381,8 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
             $metadataServices[ThothReferenceService::class],
             $metadataServices[ThothSubjectService::class],
             $this->createMock(ThothTitleService::class),
-            $metadataServices[ThothWorkRelationService::class],
-            $this->createMock(\APP\plugins\generic\thoth\classes\pkp\OmpMetadataSource::class),
+            $workRelations,
+            $this->createMock(OmpMetadataSource::class),
             $frontcover,
             $submissions,
             $connection

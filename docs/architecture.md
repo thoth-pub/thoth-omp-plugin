@@ -26,10 +26,12 @@ when appropriate, and persists the submission's `thothWorkId`. Both manual regis
 publication listener invoke this operation. The chosen work type is an explicit argument.
 
 The result contains only the remote work ID and warning translation keys. Notifications are outside
-this operation. The local repository edit runs in a database transaction. After an exception following
-remote creation, the service restores the publication's temporary book ID and attempts to remove the
-remote book. If compensation also fails, `ThothRegistrationException` retains the remote ID, the
-original failure and the compensation failure.
+this operation. The local cover metadata and the submission link are saved in one database
+transaction. After an exception following remote creation, the service restores the publication's
+book ID and cover fields and attempts to delete each chapter created during the registration, then
+the book. The service records each chapter ID as soon
+as Thoth returns it, before registering chapter metadata or the relation. If any deletion fails,
+`ThothRegistrationException` retains the original failure and the deletion errors by work ID.
 
 OMP and Thoth do not share an atomic transaction. Remote deletion can fail, especially after
 activation, and related remote resources are subject to Thoth's deletion rules. This implementation
