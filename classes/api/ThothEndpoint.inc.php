@@ -19,6 +19,7 @@ use ThothApi\Exception\QueryException;
 import('plugins.generic.thoth.classes.facades.ThothService');
 import('plugins.generic.thoth.classes.facades.ThothRepo');
 import('plugins.generic.thoth.classes.exceptions.MetadataSynchronizationException');
+import('plugins.generic.thoth.classes.exceptions.ThothRegistrationException');
 import('plugins.generic.thoth.classes.notification.ThothNotification');
 import('plugins.generic.thoth.classes.services.ThothMeCacheService');
 import('plugins.generic.thoth.classes.services.ThothWorkLinkService');
@@ -151,35 +152,37 @@ class ThothEndpoint
         AppLocale::requireComponents(LOCALE_COMPONENT_PKP_SUBMISSION, LOCALE_COMPONENT_APP_SUBMISSION);
 
         $disableNotification = $params['disableNotification'] ?? false;
-        $registrationResult = null;
         try {
-            $thothBookRegistrationService = ThothService::bookRegistration();
-            $registrationResult = $thothBookRegistrationService->register($publication, $thothImprintId);
-            $thothBookId = $registrationResult->getWorkId();
-            $submission = Services::get('submission')->edit($submission, ['thothWorkId' => $thothBookId], $request);
-            $this->handleNotification(
-                $request,
-                $submission,
-                true,
-                $disableNotification,
-                null,
-                $registrationResult->getWarning()
+            $registrationResult = ThothService::bookRegistration()->register(
+                $publication,
+                $thothImprintId,
+                static function (string $workId) use (&$submission, $request): void {
+                    $submission = Services::get('submission')->edit($submission, ['thothWorkId' => $workId], $request);
+                }
             );
-        } catch (QueryException $e) {
-            if ($registrationResult !== null) {
-                $thothBookRegistrationService->deleteRegisteredEntry($registrationResult);
-            }
+        } catch (QueryException | ThothRegistrationException $e) {
+            $error = $e instanceof ThothRegistrationException ? $e->getMessage() : $e;
             $this->handleNotification(
                 $request,
                 $submission,
                 false,
                 $disableNotification,
-                $e,
-                $registrationResult ? $registrationResult->getWarning() : null
+                $error
             );
-            $failure['errors'][] = __('plugins.generic.thoth.register.error.log', ['reason' => ThothErrorFormatter::reason($e)]);
-            return $response->withStatus(403)->withJson($failure);
+            $failure['errors'][] = __('plugins.generic.thoth.register.error.log', [
+                'reason' => ThothErrorFormatter::reason($error),
+            ]);
+            return $response->withStatus($e instanceof QueryException ? 403 : 500)->withJson($failure);
         }
+
+        $this->handleNotification(
+            $request,
+            $submission,
+            true,
+            $disableNotification,
+            null,
+            $registrationResult->getWarning()
+        );
 
         $userGroupDao = DAORegistry::getDAO('UserGroupDAO');
 

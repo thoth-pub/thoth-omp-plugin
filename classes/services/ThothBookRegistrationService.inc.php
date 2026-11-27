@@ -14,10 +14,11 @@
  * @brief Coordinates full Thoth book registration workflows
  */
 
-use ThothApi\Exception\QueryException;
+use Illuminate\Database\Capsule\Manager as Capsule;
 use ThothApi\GraphQL\Enums\WorkStatus;
 
 import('plugins.generic.thoth.classes.services.ThothBookRegistrationResult');
+import('plugins.generic.thoth.classes.exceptions.ThothRegistrationException');
 
 class ThothBookRegistrationService
 {
@@ -59,18 +60,22 @@ class ThothBookRegistrationService
         $this->frontcoverService = $frontcoverService;
     }
 
-    public function register($publication, $thothImprintId)
+    public function register($publication, $thothImprintId, ?callable $persistWorkId = null)
     {
         $thothBook = $this->factory->createFromPublication($publication);
         $thothBook->setImprintId($thothImprintId);
 
         $thothBook->setWorkStatus(WorkStatus::FORTHCOMING);
 
+        $previousPublicationData = [];
+        foreach (['thothBookId', 'thothUploadFrontcover', 'thothFrontcoverSha256', 'thothFrontcoverUrl'] as $field) {
+            $previousPublicationData[$field] = $publication->getData($field);
+        }
         $thothBookId = $this->repository->add($thothBook);
-        $publication->setData('thothBookId', $thothBookId);
-        $registrationResult = new ThothBookRegistrationResult($thothBookId);
+        $createdChapterIds = [];
 
         try {
+            $publication->setData('thothBookId', $thothBookId);
             $this->registerMetadata($publication, $thothBookId);
 
             $this->contributionService->registerByPublication($publication);
@@ -78,21 +83,48 @@ class ThothBookRegistrationService
             $this->languageService->registerByPublication($publication);
             $this->subjectService->registerByPublication($publication);
             $this->referenceService->registerByPublication($publication);
-            $this->workRelationService->registerByPublication($publication, $thothImprintId);
-            if ($this->frontcoverService) {
-                $registrationResult->setWarning($this->frontcoverService->sync($publication, $thothBookId));
+            $this->workRelationService->registerByPublication(
+                $publication,
+                $thothImprintId,
+                static function (string $chapterId) use (&$createdChapterIds): void {
+                    $createdChapterIds[] = $chapterId;
+                }
+            );
+            $warning = null;
+            if ($this->frontcoverService || $persistWorkId !== null) {
+                $warning = Capsule::connection()->transaction(
+                    function () use ($publication, $thothBookId, $persistWorkId): ?string {
+                        $warning = $this->frontcoverService
+                            ? $this->frontcoverService->sync($publication, $thothBookId)
+                            : null;
+                        if ($persistWorkId !== null) {
+                            $persistWorkId($thothBookId);
+                        }
+                        return $warning;
+                    }
+                );
             }
-        } catch (QueryException $e) {
-            $this->deleteRegisteredEntry($registrationResult);
+        } catch (Throwable $e) {
+            foreach ($previousPublicationData as $field => $value) {
+                $publication->setData($field, $value);
+            }
+            $compensationFailures = [];
+            foreach (array_merge($createdChapterIds, [$thothBookId]) as $workId) {
+                try {
+                    $this->repository->delete($workId);
+                } catch (Throwable $compensationFailure) {
+                    $compensationFailures[$workId] = $compensationFailure;
+                }
+            }
+            if ($compensationFailures) {
+                throw new ThothRegistrationException($e, $compensationFailures);
+            }
             throw $e;
         }
 
+        $registrationResult = new ThothBookRegistrationResult($thothBookId);
+        $registrationResult->setWarning($warning);
         return $registrationResult;
-    }
-
-    public function deleteRegisteredEntry($registrationResult)
-    {
-        $this->repository->delete($registrationResult->getWorkId());
     }
 
     private function registerMetadata($publication, $thothBookId)

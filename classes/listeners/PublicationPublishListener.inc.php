@@ -15,6 +15,8 @@
 
 use ThothApi\Exception\QueryException;
 
+import('plugins.generic.thoth.classes.exceptions.ThothRegistrationException');
+
 import('plugins.generic.thoth.classes.facades.ThothService');
 
 class PublicationPublishListener
@@ -52,24 +54,23 @@ class PublicationPublishListener
 
         $thothImprintId = $request->getUserVar('thothImprintId');
         $thothNotification = new ThothNotification();
-        $registrationResult = null;
         try {
-            $thothBookRegistrationService = ThothService::bookRegistration();
-            $registrationResult = $thothBookRegistrationService->register($publication, $thothImprintId);
-            $thothBookId = $registrationResult->getWorkId();
-            $submission = Services::get('submission')->edit($submission, ['thothWorkId' => $thothBookId], $request);
-            $thothNotification->notifySuccess($request, $submission);
-            if ($warning = $registrationResult->getWarning()) {
-                $thothNotification->notifyWarning($request, $submission, $warning);
-            }
-        } catch (QueryException $e) {
-            if ($registrationResult !== null) {
-                $thothBookRegistrationService->deleteRegisteredEntry($registrationResult);
-            }
-            $thothNotification->notifyError($request, $submission, $e);
-            if ($registrationResult && $warning = $registrationResult->getWarning()) {
-                $thothNotification->notifyWarning($request, $submission, $warning);
-            }
+            $registrationResult = ThothService::bookRegistration()->register(
+                $publication,
+                $thothImprintId,
+                static function (string $workId) use (&$submission, $request): void {
+                    $submission = Services::get('submission')->edit($submission, ['thothWorkId' => $workId], $request);
+                }
+            );
+        } catch (QueryException | ThothRegistrationException $e) {
+            $error = $e instanceof ThothRegistrationException ? $e->getMessage() : $e;
+            $thothNotification->notifyError($request, $submission, $error);
+            return false;
+        }
+
+        $thothNotification->notifySuccess($request, $submission);
+        if ($warning = $registrationResult->getWarning()) {
+            $thothNotification->notifyWarning($request, $submission, $warning);
         }
 
         return false;
