@@ -1,0 +1,36 @@
+<?php
+
+/**
+ * @file plugins/generic/thoth/classes/exceptions/ThothRegistrationException.inc.php
+ *
+ * Copyright (c) 2024-2026 Lepidus Tecnologia
+ * Copyright (c) 2024-2026 Thoth
+ * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
+ *
+ * @class ThothRegistrationException
+ *
+ * @ingroup plugins_generic_thoth
+ *
+ * @brief Preserves the registration failure and the deletion failure for each remaining work
+ */
+
+class ThothRegistrationException extends RuntimeException
+{
+    /** @var array<string, Throwable> */
+    private $compensationFailures;
+
+    /** @param non-empty-array<string, Throwable> $compensationFailures */
+    public function __construct(Throwable $failure, array $compensationFailures)
+    {
+        $workIds = implode(', ', array_keys($compensationFailures));
+        $workIds = htmlspecialchars($workIds, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        parent::__construct('Thoth registration rollback could not delete work IDs ' . $workIds, 0, $failure);
+        $this->compensationFailures = $compensationFailures;
+    }
+
+    /** @return non-empty-array<string, Throwable> */
+    public function getCompensationFailures(): array
+    {
+        return $this->compensationFailures;
+    }
+}
