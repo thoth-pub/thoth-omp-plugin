@@ -49,10 +49,17 @@ class ThothChapterService
         return $thothChapter;
     }
 
-    public function register($chapter, $thothImprintId, $thothChapter = null)
-    {
+    public function register(
+        $chapter,
+        $thothImprintId,
+        $thothChapter = null,
+        ?callable $onChapterCreated = null
+    ) {
         $thothChapter = $thothChapter ?? $this->getDesiredWork($chapter, $thothImprintId);
         $thothChapterId = $this->repository->add($thothChapter);
+        if ($onChapterCreated !== null) {
+            $onChapterCreated($thothChapterId);
+        }
         $chapter->setData('thothChapterId', $thothChapterId);
         $this->registerMetadata($chapter, $thothChapterId);
 
