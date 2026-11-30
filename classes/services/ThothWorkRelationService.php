@@ -17,10 +17,13 @@
 namespace APP\plugins\generic\thoth\classes\services;
 
 use APP\plugins\generic\thoth\classes\exceptions\MetadataSynchronizationException;
+use APP\plugins\generic\thoth\classes\exceptions\ThothChapterRegistrationException;
 use APP\plugins\generic\thoth\classes\repositories\ThothWorkRelationRepository;
 use PKP\db\DAORegistry;
+use ThothApi\Exception\QueryException;
 use ThothApi\GraphQL\Enums\RelationType;
 use ThothApi\GraphQL\Enums\WorkType;
+use Throwable;
 
 class ThothWorkRelationService
 {
@@ -57,8 +60,18 @@ class ThothWorkRelationService
         $chapters = DAORegistry::getDAO('ChapterDAO')
             ->getByPublicationId($publication->getId())
             ->toArray();
-        foreach ($chapters as $chapter) {
-            $this->register($chapter, $thothBookId, $thothImprintId, $onChapterCreated);
+        foreach ($chapters as $index => $chapter) {
+            try {
+                $this->register($chapter, $thothBookId, $thothImprintId, $onChapterCreated);
+            } catch (QueryException $error) {
+                try {
+                    $title = $chapter->getLocalizedData('title');
+                } catch (Throwable) {
+                    // A title lookup must not replace the original registration error.
+                    $title = null;
+                }
+                throw new ThothChapterRegistrationException($index + 1, $error, is_string($title) ? trim($title) : '');
+            }
         }
     }
 

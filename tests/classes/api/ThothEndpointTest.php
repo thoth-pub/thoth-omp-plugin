@@ -20,12 +20,16 @@ require_once(__DIR__ . '/../../../vendor/autoload.php');
 
 use APP\plugins\generic\thoth\classes\api\ThothEndpoint;
 use APP\plugins\generic\thoth\classes\api\ThothWriteAuthorization;
+use APP\plugins\generic\thoth\classes\exceptions\ThothChapterRegistrationException;
+use APP\plugins\generic\thoth\classes\exceptions\ThothRegistrationException;
 use PKP\core\PKPBaseController;
 use PKP\core\PKPRequest;
+use PKP\facades\Locale;
 use PKP\handler\APIHandler;
 use PKP\plugins\interfaces\HasAuthorizationPolicy;
 use PKP\security\authorization\SubmissionAccessPolicy;
 use PKP\tests\PKPTestCase;
+use ThothApi\Exception\QueryException;
 
 class ThothEndpointTest extends PKPTestCase
 {
@@ -42,9 +46,13 @@ class ThothEndpointTest extends PKPTestCase
     #[\PHPUnit\Framework\Attributes\DataProvider('registrationFailures')]
     public function testRegistrationReportsRemoteCauseAndProtectsInternalDiagnostics(
         \Throwable $failure,
-        ?string $expectedCause
+        int $expectedStatus,
+        string $expectedMessage,
+        bool $disableNotification = false,
+        string $bookTitle = ''
     ): void {
         $publication = new \APP\publication\Publication();
+        $publication->setData('title', $bookTitle);
         $submission = $this->createMock(\APP\submission\Submission::class);
         $submission->method('getCurrentPublication')->willReturn($publication);
         $submission->method('getId')->willReturn(123);
@@ -57,6 +65,7 @@ class ThothEndpointTest extends PKPTestCase
         $input = \Illuminate\Http\Request::create('/123/register', 'PUT', [
             'thothImprintId' => 'imprint',
             'thothWorkType' => 'TEXTBOOK',
+            'disableNotification' => $disableNotification,
         ]);
         $route = new \Illuminate\Routing\Route('PUT', '{submissionId}/register', fn () => null);
         $route->bind($input);
@@ -69,7 +78,8 @@ class ThothEndpointTest extends PKPTestCase
         $registrationService->expects($this->once())->method('register')
             ->with($publication, 'imprint', $submission, 'TEXTBOOK')->willThrowException($failure);
         $notification = $this->createMock(\APP\plugins\generic\thoth\classes\notification\ThothNotification::class);
-        $notification->expects($this->once())->method('notifyError')->with($request, $submission, $failure);
+        $notification->expects($this->once())->method('notifyRegistrationError')
+            ->with($request, $submission, $failure, $expectedMessage, $disableNotification);
         $unused = function () {
             self::fail('Unrelated services must not be resolved on registration failure.');
         };
@@ -84,26 +94,92 @@ class ThothEndpointTest extends PKPTestCase
             $notification
         );
 
-        $response = $endpoint->register($input);
-
-        self::assertSame($failure instanceof \ThothApi\Exception\QueryException ? 400 : 500, $response->getStatusCode());
-        self::assertStringNotContainsString('Private database diagnostic', $response->getContent());
-        if ($expectedCause !== null) {
-            self::assertStringContainsString($expectedCause, $response->getContent());
+        $originalLocale = Locale::getFacadeRoot();
+        $locale = clone $originalLocale;
+        $locale->registerPath(__DIR__ . '/../../../locale');
+        $locale->setLocale('en');
+        Locale::swap($locale);
+        try {
+            $response = $endpoint->register($input);
+        } finally {
+            Locale::swap($originalLocale);
         }
+
+        $expected = ['id' => 123, 'errors' => [$expectedMessage]];
+        if ($expectedStatus === 500) {
+            $expected['errorMessage'] = $expectedMessage;
+        }
+        self::assertSame($expectedStatus, $response->getStatusCode());
+        self::assertSame($expected, $response->getData(true));
     }
 
     public static function registrationFailures(): array
     {
+        $duplicate = new QueryException(
+            ['message' => 'A work with this DOI already exists.'],
+            'mutation { createWork { workId } }',
+            null,
+            null,
+            200
+        );
+        $duplicateMessage = 'This DOI is already registered in Thoth.';
+        $connectionMessage = 'There was a problem connecting to Thoth. Please try again later.';
         return [
-            'internal persistence failure' => [new \RuntimeException('Private database diagnostic'), null],
-            'remote GraphQL failure' => [new \ThothApi\Exception\QueryException(
-                ['message' => 'Permission denied for createWork'],
-                'mutation { createWork { workId } }',
+            'duplicate book DOI' => [
+                $duplicate, 400, 'Error registering the book Research Methods: ' . $duplicateMessage, true,
+                'Research Methods',
+            ],
+            'duplicate DOI in a book without a title' => [
+                $duplicate, 400, 'Error registering the book: ' . $duplicateMessage,
+            ],
+            'duplicate chapter DOI' => [
+                new ThothChapterRegistrationException(2, $duplicate, 'Editorial journeys'),
+                400,
+                'Error registering chapter Editorial journeys: ' . $duplicateMessage,
+            ],
+            'duplicate DOI in a chapter without a title' => [
+                new ThothChapterRegistrationException(2, $duplicate),
+                400,
+                'Error registering chapter 2: ' . $duplicateMessage,
+            ],
+            'unsupported title format' => [new QueryException(
+                ['message' => 'Unsupported file format'],
+                'mutation { createTitle { titleId } }',
                 null,
                 null,
-                403
-            ), 'Permission denied for createWork'],
+                200
+            ), 400, 'Title: Thoth rejected the format of the submitted content.'],
+            'unrecognized HTTP 200 error' => [new QueryException(
+                ['message' => 'Private upstream diagnostic'],
+                statusCode: 200
+            ), 400, 'Thoth returned an error during registration.'],
+            'timeout' => [
+                new QueryException(['message' => 'Private network diagnostic']),
+                400,
+                $connectionMessage,
+            ],
+            'Thoth unavailable' => [
+                new QueryException(['message' => 'Private upstream diagnostic'], statusCode: 503),
+                400,
+                $connectionMessage,
+            ],
+            'Thoth permission denied' => [
+                new QueryException(['message' => 'Private upstream diagnostic'], statusCode: 403),
+                400,
+                'Thoth denied the registration request. Check the plugin credentials and permissions in Thoth.',
+            ],
+            'internal persistence failure' => [
+                new \RuntimeException('Private database diagnostic'),
+                500,
+                'Registration in Thoth failed.',
+            ],
+            'cleanup failure after rejection' => [
+                new ThothRegistrationException('private-work-id', $duplicate, [
+                    'private-work-id' => new \RuntimeException('Private cleanup diagnostic'),
+                ]),
+                500,
+                'Registration failed, and some records may remain in Thoth. Contact Thoth support before trying again.',
+            ],
         ];
     }
 

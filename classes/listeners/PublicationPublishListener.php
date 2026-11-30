@@ -17,6 +17,7 @@
 namespace APP\plugins\generic\thoth\classes\listeners;
 
 use APP\core\Request;
+use APP\plugins\generic\thoth\classes\notification\ThothErrorFormatter;
 use APP\plugins\generic\thoth\classes\notification\ThothNotification;
 
 class PublicationPublishListener
@@ -68,7 +69,12 @@ class PublicationPublishListener
                 $request->getUserVar('thothWorkType')
             );
         } catch (\Throwable $e) {
-            $this->notification->notifyError($request, $submission, $e);
+            $this->notification->notifyRegistrationError(
+                $request,
+                $submission,
+                $e,
+                ThothErrorFormatter::registrationMessage($e, $publication)
+            );
             return false;
         }
 

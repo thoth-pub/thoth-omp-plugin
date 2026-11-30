@@ -11,9 +11,39 @@
  *}
 
 {assign var="uuid" value=""|uniqid|escape}
+{capture assign="unknownRegisterError"}{translate key="common.unknownError"}{/capture}
 <div id="register-{$uuid}" class="pkpWorkflow__thothRegisterModal">
   <pkp-form v-bind="components.register" @set="set" />
 	<script type="text/javascript">
-		pkp.registry.init('register-{$uuid}', 'Container', {$registerData|json_encode});
+		(() => {
+			const config = {$registerData|json_encode};
+			const unknownError = {$unknownRegisterError|json_encode};
+			{literal}
+			const form = config.components.register;
+			form.customSubmit = async (values) => {
+				try {
+					const data = await $.ajax({
+						method: 'POST',
+						url: form.action,
+						headers: {
+							'X-Csrf-Token': pkp.currentUser.csrfToken,
+							'X-Http-Method-Override': form.method,
+						},
+						data: {...values, disableErrorNotification: 1},
+					});
+					return {data};
+				} catch (response) {
+					const body = response.responseJSON;
+					if ([400, 422].includes(response.status) && body && !Array.isArray(body.errors)) {
+						return {validationError: body};
+					}
+					const message = Array.isArray(body?.errors) ? body.errors.join('\n') : '';
+					pkp.eventBus.$emit('notify', message || body?.errorMessage || body?.error || unknownError, 'warning');
+					return {};
+				}
+			};
+			{/literal}
+			pkp.registry.init('register-{$uuid}', 'Container', config);
+		})();
 	</script>
 </div>

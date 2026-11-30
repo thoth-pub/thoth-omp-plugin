@@ -47,7 +47,7 @@ class PublishFormConfig
             }
         } catch (Exception $e) {
             ThothErrorFormatter::log($e, ['action' => __METHOD__]);
-            $errors = [ThothErrorFormatter::message(__('plugins.generic.thoth.connectionError'), $e)];
+            $errors = [ThothErrorFormatter::registrationMessage($e)];
         }
 
         if (!empty($errors)) {

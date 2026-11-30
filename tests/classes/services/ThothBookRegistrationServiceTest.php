@@ -18,8 +18,10 @@ namespace APP\plugins\generic\thoth\tests\classes\services;
 
 require_once __DIR__ . '/../../../vendor/autoload.php';
 
+use APP\core\Request;
 use APP\monograph\Chapter;
 use APP\monograph\ChapterDAO;
+use APP\plugins\generic\thoth\classes\exceptions\ThothChapterRegistrationException;
 use APP\plugins\generic\thoth\classes\exceptions\ThothRegistrationException;
 use APP\plugins\generic\thoth\classes\factories\ThothBookFactory;
 use APP\plugins\generic\thoth\classes\factories\ThothChapterFactory;
@@ -45,10 +47,13 @@ use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Facades\DB;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PKP\core\Registry;
 use PKP\db\DAORegistry;
 use PKP\db\DAOResultFactory;
+use PKP\site\Site;
 use PKP\tests\PKPTestCase;
 use RuntimeException;
+use ThothApi\Exception\QueryException;
 use ThothApi\GraphQL\Client;
 use ThothApi\GraphQL\Enums\WorkStatus;
 use ThothApi\GraphQL\Inputs\PatchWork;
@@ -62,6 +67,11 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
     protected function getMockedDAOs(): array
     {
         return ['ChapterDAO'];
+    }
+
+    protected function getMockedRegistryKeys(): array
+    {
+        return ['request'];
     }
 
     protected function setUp(): void
@@ -164,6 +174,32 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
         ];
     }
 
+    public function testIdentifiesChapterOnThothRejectionAndStillCompensates(): void
+    {
+        $site = new Site();
+        $site->setPrimaryLocale('es');
+        $request = $this->createStub(Request::class);
+        $request->method('getSite')->willReturn($site);
+        Registry::set('request', $request);
+
+        $failure = new QueryException(['message' => 'Unsupported file format'], statusCode: 200);
+        $client = Mockery::mock(Client::class);
+        $relations = $this->createWorkRelationService($client, 'chapter metadata', $failure);
+        $client->shouldReceive('deleteWork')->with('chapter-1')->once()->ordered();
+        $client->shouldReceive('deleteWork')->with('chapter-2')->once()->ordered();
+        $client->shouldReceive('deleteWork')->with('work-id')->once()->ordered();
+        $service = $this->createService('chapter metadata', $failure, client: $client, workRelations: $relations);
+
+        try {
+            $service->register($this->publication, 'imprint', $this->submission);
+            self::fail('The chapter failure must be propagated.');
+        } catch (ThothChapterRegistrationException $exception) {
+            self::assertSame(2, $exception->chapterNumber);
+            self::assertSame('Editorial journeys 2', $exception->chapterTitle);
+            self::assertSame($failure, $exception->getPrevious());
+        }
+    }
+
     public function testReportsFailedDeletionsAndContinuesCompensation(): void
     {
         $failure = new RuntimeException('Registration failed');
@@ -199,6 +235,10 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
         foreach ([1, 2] as $sequence) {
             $chapter = new Chapter();
             $chapter->setSequence($sequence);
+            $chapter->setTitle([
+                'es' => "Trayectorias editoriales {$sequence}",
+                'en' => "Editorial journeys {$sequence}",
+            ]);
             $chapters[] = $chapter;
         }
         $chapterResults = $this->createStub(DAOResultFactory::class);
