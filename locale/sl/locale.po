@@ -117,9 +117,6 @@ msgstr "Metapodatkov prispevka ni mogoče poslati v Thoth zaradi naslednjih napa
 msgid "plugins.generic.thoth.validation.isbn"
 msgstr "\"{$isbn}\" formata publikacije \"{$formatName}\" ni veljaven ISBN-13."
 
-msgid "plugins.generic.thoth.validation.doiExists"
-msgstr "Delo z DOI-jem \"{$doi}\" že obstaja."
-
 msgid "plugins.generic.thoth.validation.doiNotFound"
 msgstr "Dela z DOI-jem \"{$doi}\" ni bilo mogoče najti."
 
@@ -209,6 +206,45 @@ msgstr "Temeljna sprememba"
 
 msgid "plugins.generic.thoth.register.error.log"
 msgstr "Napaka pri registraciji metapodatkov v Thothu: {$reason}"
+
+msgid "plugins.generic.thoth.register.failed"
+msgstr "Registracija v sistemu Thoth ni uspela."
+
+msgid "plugins.generic.thoth.register.partial"
+msgstr "Registracija ni uspela in nekateri zapisi so morda še vedno v sistemu Thoth. Pred ponovnim poskusom se obrnite na podporo sistema Thoth."
+
+msgid "plugins.generic.thoth.register.remoteError"
+msgstr "Thoth je med registracijo vrnil napako."
+
+msgid "plugins.generic.thoth.register.permissionDenied"
+msgstr "Thoth je zavrnil zahtevo za registracijo. Preverite poverilnice vtičnika in dovoljenja v sistemu Thoth."
+
+msgid "plugins.generic.thoth.register.duplicateDoi"
+msgstr "DOI je že registriran v sistemu Thoth."
+
+msgid "plugins.generic.thoth.register.unsupportedFormat"
+msgstr "Thoth je zavrnil format poslane vsebine."
+
+msgid "plugins.generic.thoth.register.errorTarget"
+msgstr "{$target}: {$reason}"
+
+msgid "plugins.generic.thoth.register.target.book"
+msgstr "Knjiga"
+
+msgid "plugins.generic.thoth.register.chapterError"
+msgstr "Napaka pri registraciji poglavja {$chapter}: {$reason}"
+
+msgid "plugins.generic.thoth.register.bookError"
+msgstr "Napaka pri registraciji knjige: {$reason}"
+
+msgid "plugins.generic.thoth.register.bookErrorWithTitle"
+msgstr "Napaka pri registraciji knjige {$title}: {$reason}"
+
+msgid "plugins.generic.thoth.register.target.title"
+msgstr "Naslov"
+
+msgid "plugins.generic.thoth.register.target.publicationFormat"
+msgstr "Format publikacije"
 
 msgid "plugins.generic.thoth.update"
 msgstr "Posodobi metapodatke"
