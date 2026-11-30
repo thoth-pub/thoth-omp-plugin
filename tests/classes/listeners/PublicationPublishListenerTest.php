@@ -60,7 +60,8 @@ class PublicationPublishListenerTest extends PKPTestCase
         $submission = new Submission();
         $notification = $this->createMock(ThothNotification::class);
         $notification->expects($this->never())->method('notifySuccess');
-        $notification->expects($this->once())->method('notifyError')->with($request, $submission, $failure);
+        $notification->expects($this->once())->method('notifyRegistrationError')
+            ->with($request, $submission, $failure, __('plugins.generic.thoth.register.failed'));
         $listener = new PublicationPublishListener(fn () => $service, $notification, $request);
 
         self::assertFalse($listener->registerThothBook('Publication::publish', [new Publication(), null, $submission]));

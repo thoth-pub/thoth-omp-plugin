@@ -23,6 +23,7 @@ use APP\plugins\generic\thoth\classes\services\ThothBookService;
 use APP\plugins\generic\thoth\classes\services\ThothFrontcoverService;
 use APP\plugins\generic\thoth\classes\services\ThothPublicationService;
 use APP\plugins\generic\thoth\classes\services\ThothTitleService;
+use PKP\facades\Locale;
 use PKP\tests\PKPTestCase;
 use ThothApi\GraphQL\Client as ThothClient;
 use ThothApi\GraphQL\Inputs\PatchWork as ThothWork;
@@ -172,7 +173,8 @@ class ThothBookServiceTest extends PKPTestCase
             ->method('getByDoi')
             ->willReturn(new ThothWork());
 
-        $mockPublication = $this->getMockBuilder(\APP\publication\Publication::class)->getMock();
+        $publication = new \APP\publication\Publication();
+        $publication->setData('title', 'Research Methods');
 
         $service = new ThothBookService(
             $mockFactory,
@@ -182,10 +184,19 @@ class ThothBookServiceTest extends PKPTestCase
             $this->createMock(ThothAbstractService::class),
             $this->createMock(\APP\plugins\generic\thoth\classes\pkp\OmpMetadataSource::class)
         );
-        $errors = $service->validate($mockPublication);
+        $originalLocale = Locale::getFacadeRoot();
+        $locale = clone $originalLocale;
+        $locale->registerPath(__DIR__ . '/../../../locale');
+        $locale->setLocale('en');
+        Locale::swap($locale);
+        try {
+            $errors = $service->validate($publication);
+        } finally {
+            Locale::swap($originalLocale);
+        }
 
-        $this->assertEquals([
-            '##plugins.generic.thoth.validation.doiExists##',
+        $this->assertSame([
+            'Error registering the book Research Methods: This DOI is already registered in Thoth.',
         ], $errors);
     }
 

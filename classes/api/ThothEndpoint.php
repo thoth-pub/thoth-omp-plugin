@@ -20,6 +20,7 @@ use APP\core\Application;
 use APP\facades\Repo;
 use APP\plugins\generic\thoth\classes\components\forms\FeatureVideoForm;
 use APP\plugins\generic\thoth\classes\exceptions\MetadataSynchronizationException;
+use APP\plugins\generic\thoth\classes\exceptions\ThothChapterRegistrationException;
 use APP\plugins\generic\thoth\classes\notification\ThothErrorFormatter;
 use APP\plugins\generic\thoth\classes\notification\ThothNotification;
 use Illuminate\Http\JsonResponse;
@@ -188,14 +189,14 @@ class ThothEndpoint implements HasAuthorizationPolicy
             $failure['errors'] = ($this->bookService)()->validate($publication);
         } catch (\Exception $e) {
             ThothErrorFormatter::log($e, ['action' => __METHOD__]);
-            $failure['errors'][] = ThothErrorFormatter::message(__('plugins.generic.thoth.connectionError'), $e);
+            $failure['errors'][] = ThothErrorFormatter::registrationMessage($e);
         }
 
         if ($failure['errors']) {
             return response()->json($failure, Response::HTTP_BAD_REQUEST);
         }
 
-        $disableNotification = $illuminateRequest->input('disableNotification', false);
+        $disableNotification = (bool) $illuminateRequest->input('disableNotification', false);
         try {
             $registrationResult = ($this->registrationService)()->register(
                 $publication,
@@ -204,20 +205,20 @@ class ThothEndpoint implements HasAuthorizationPolicy
                 $illuminateRequest->input('thothWorkType')
             );
         } catch (\Throwable $e) {
-            $this->handleNotification(
+            $message = ThothErrorFormatter::registrationMessage($e, $publication);
+            $this->notification->notifyRegistrationError(
                 $request,
                 $submission,
-                false,
-                $disableNotification,
-                $e
+                $e,
+                $message,
+                $disableNotification || (bool) $illuminateRequest->input('disableErrorNotification', false)
             );
-            $failure['errors'][] = $e instanceof QueryException
-                ? ThothErrorFormatter::message(__('plugins.generic.thoth.connectionError'), $e)
-                : __('plugins.generic.thoth.connectionError');
-            return response()->json(
-                $failure,
-                $e instanceof QueryException ? Response::HTTP_BAD_REQUEST : Response::HTTP_INTERNAL_SERVER_ERROR
-            );
+            $failure['errors'][] = $message;
+            if ($e instanceof QueryException || $e instanceof ThothChapterRegistrationException) {
+                return response()->json($failure, Response::HTTP_BAD_REQUEST);
+            }
+            $failure['errorMessage'] = $message;
+            return response()->json($failure, Response::HTTP_INTERNAL_SERVER_ERROR);
         }
 
         $thothBookId = $registrationResult->getWorkId();

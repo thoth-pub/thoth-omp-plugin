@@ -17,6 +17,7 @@
 namespace APP\plugins\generic\thoth\classes\services;
 
 use APP\plugins\generic\thoth\classes\factories\ThothBookFactory;
+use APP\plugins\generic\thoth\classes\notification\ThothErrorFormatter;
 use APP\plugins\generic\thoth\classes\pkp\OmpMetadataSource;
 use APP\plugins\generic\thoth\classes\repositories\ThothBookRepository;
 use PKP\db\DAORegistry;
@@ -138,10 +139,7 @@ class ThothBookService
         if ($doi = $thothBook->getDoi()) {
             $retrievedThothBook = $this->repository->getByDoi($doi);
             if ($retrievedThothBook !== null) {
-                $errors[] = __(
-                    'plugins.generic.thoth.validation.doiExists',
-                    ['doi' => $doi]
-                );
+                $errors[] = ThothErrorFormatter::bookDuplicateDoi($publication);
             }
         }
 

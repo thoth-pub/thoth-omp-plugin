@@ -69,4 +69,31 @@ class ThothNotificationTest extends PKPTestCase
         }
     }
 
+    public function testRegistrationNotificationDisplaysThePublicMessageAndLogsTheOriginalError(): void
+    {
+        $user = $this->createMock(\PKP\user\User::class);
+        $user->method('getId')->willReturn(1);
+        $request = $this->createMock(\APP\core\Request::class);
+        $request->method('getUser')->willReturn($user);
+        $error = new \RuntimeException('Private database diagnostic');
+        $message = 'Research < Methods: This DOI is already registered in Thoth.';
+        $notification = $this->getMockBuilder(ThothNotification::class)->onlyMethods(['logInfo'])->getMock();
+        $notification->expects($this->once())->method('logInfo')->with(
+            $request,
+            null,
+            'plugins.generic.thoth.register.error.log',
+            $error,
+            $message
+        );
+
+        \Illuminate\Support\Facades\DB::beginTransaction();
+        try {
+            $notification->notifyRegistrationError($request, null, $error, $message, false);
+            $contents = \Illuminate\Support\Facades\DB::table('notification_settings')
+                ->where('setting_name', 'contents')->orderByDesc('notification_id')->value('setting_value');
+            self::assertSame('Research &lt; Methods: This DOI is already registered in Thoth.', $contents);
+        } finally {
+            \Illuminate\Support\Facades\DB::rollBack();
+        }
+    }
 }
