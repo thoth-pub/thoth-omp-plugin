@@ -184,7 +184,7 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
     }
 
     /** @dataProvider chapterFailureStages */
-    public function testRollsBackTrackedWorks(string $stage): void
+    public function testRollsBackTrackedWorks(string $stage, bool $chapterFailure): void
     {
         $failure = new QueryException(['message' => 'Registration failed']);
         $publication = $this->makePublication();
@@ -194,8 +194,15 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
         try {
             $service->register($publication, 'imprint');
             self::fail('The registration error must be propagated.');
-        } catch (QueryException $exception) {
-            self::assertSame($failure, $exception);
+        } catch (QueryException | ThothChapterRegistrationException $exception) {
+            if ($chapterFailure) {
+                self::assertInstanceOf(ThothChapterRegistrationException::class, $exception);
+                self::assertSame(2, $exception->chapterNumber);
+                self::assertSame('Research methods 2', $exception->chapterTitle);
+                self::assertSame($failure, $exception->getPrevious());
+            } else {
+                self::assertSame($failure, $exception);
+            }
             self::assertSame(['chapter-1', 'chapter-2', 'book'], $deleted);
             self::assertSame('previous-book', $publication->getData('thothBookId'));
         }
@@ -204,9 +211,9 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
     public static function chapterFailureStages(): array
     {
         return [
-            'chapter metadata' => ['metadata'],
-            'chapter relation' => ['relation'],
-            'cover synchronization' => ['cover'],
+            'chapter metadata' => ['metadata', true],
+            'chapter relation' => ['relation', true],
+            'cover synchronization' => ['cover', false],
         ];
     }
 
@@ -302,6 +309,7 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
         foreach ([1, 2] as $sequence) {
             $chapter = new Chapter();
             $chapter->setSequence($sequence);
+            $chapter->setData('title', "Research methods {$sequence}");
             $chapter->setData('publicationId', $publication->getId());
             $chapters[] = $chapter;
         }

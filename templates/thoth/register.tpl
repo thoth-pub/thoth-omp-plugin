@@ -12,8 +12,31 @@
 
 {assign var="uuid" value=""|uniqid|escape}
 <div id="register-{$uuid}" class="pkpWorkflow__thothRegisterModal">
-  <pkp-form v-bind="components.register" @set="set" />
+  <thoth-register-form v-bind="components.register" @set="set" />
 	<script type="text/javascript">
+		{literal}
+		if (!pkp.Vue.component('ThothRegisterForm')) {
+			const form = pkp.controllers.Container.components.PkpForm;
+			pkp.Vue.component('ThothRegisterForm', {
+				extends: form,
+				computed: {
+					submitValues() {
+						return {...form.computed.submitValues.call(this), disableErrorNotification: 1};
+					},
+				},
+				methods: {
+					error(response) {
+						const errors = response.responseJSON && response.responseJSON.errors;
+						if (Array.isArray(errors) && errors.length) {
+							pkp.eventBus.$emit('notify', errors.join('\n'), 'warning');
+							return;
+						}
+						form.methods.error.call(this, response);
+					},
+				},
+			});
+		}
+		{/literal}
 		pkp.registry.init('register-{$uuid}', 'Container', {$registerData|json_encode});
 	</script>
 </div>

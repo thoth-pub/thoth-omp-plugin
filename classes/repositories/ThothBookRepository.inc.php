@@ -24,7 +24,10 @@ class ThothBookRepository extends ThothWorkRepository
         try {
             return $this->thothClient->bookByDoi($doi);
         } catch (QueryException $e) {
-            return null;
+            if ($e->getStatusCode() === 200 && rtrim($e->getMessage(), '.') === 'No record was found for the given ID') {
+                return null;
+            }
+            throw $e;
         }
     }
 
