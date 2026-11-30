@@ -33,9 +33,13 @@ class ThothWorkRelationService
         $this->chapterService = $chapterService;
     }
 
-    public function register($chapter, $thothRelatedWorkId, $thothImprintId)
+    public function register($chapter, $thothRelatedWorkId, $thothImprintId, ?callable $onChapterCreated = null)
     {
-        $thothChapterId = $this->chapterService->register($chapter, $thothImprintId);
+        $thothChapterId = $this->chapterService->register(
+            $chapter,
+            $thothImprintId,
+            onChapterCreated: $onChapterCreated
+        );
 
         $thothWorkRelation = $this->repository->new([
             'relatorWorkId' => $thothChapterId,
@@ -47,14 +51,14 @@ class ThothWorkRelationService
         return $this->repository->add($thothWorkRelation);
     }
 
-    public function registerByPublication($publication, $thothImprintId)
+    public function registerByPublication($publication, $thothImprintId, ?callable $onChapterCreated = null)
     {
         $thothBookId = $publication->getData('thothBookId');
         $chapters = DAORegistry::getDAO('ChapterDAO')
             ->getByPublicationId($publication->getId())
             ->toArray();
         foreach ($chapters as $chapter) {
-            $this->register($chapter, $thothBookId, $thothImprintId);
+            $this->register($chapter, $thothBookId, $thothImprintId, $onChapterCreated);
         }
     }
 

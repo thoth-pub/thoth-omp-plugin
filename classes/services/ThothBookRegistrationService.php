@@ -19,7 +19,7 @@ namespace APP\plugins\generic\thoth\classes\services;
 use APP\plugins\generic\thoth\classes\exceptions\ThothRegistrationException;
 use APP\plugins\generic\thoth\classes\factories\ThothBookFactory;
 use APP\plugins\generic\thoth\classes\pkp\OmpMetadataSource;
-use APP\plugins\generic\thoth\classes\repositories\ThothBookRepository;
+use APP\plugins\generic\thoth\classes\repositories\ThothWorkRepository;
 use APP\publication\Publication;
 use APP\submission\Repository as SubmissionRepository;
 use APP\submission\Submission;
@@ -30,7 +30,7 @@ use Throwable;
 class ThothBookRegistrationService
 {
     private ThothBookFactory $factory;
-    private ThothBookRepository $repository;
+    private ThothWorkRepository $repository;
     private ThothAbstractService $abstractService;
     private ThothContributionService $contributionService;
     private ThothLanguageService $languageService;
@@ -43,7 +43,7 @@ class ThothBookRegistrationService
 
     public function __construct(
         ThothBookFactory $factory,
-        ThothBookRepository $repository,
+        ThothWorkRepository $repository,
         ThothAbstractService $abstractService,
         ThothContributionService $contributionService,
         ThothLanguageService $languageService,
@@ -85,11 +85,15 @@ class ThothBookRegistrationService
 
         $thothBook->setWorkStatus(WorkStatus::FORTHCOMING);
 
-        $previousBookId = $publication->getData('thothBookId');
+        $previousPublicationData = [];
+        foreach (['thothBookId', 'thothUploadFrontcover', 'thothFrontcoverSha256', 'thothFrontcoverUrl'] as $field) {
+            $previousPublicationData[$field] = $publication->getData($field);
+        }
         $thothBookId = $this->repository->add($thothBook);
-        $publication->setData('thothBookId', $thothBookId);
+        $createdChapterIds = [];
 
         try {
+            $publication->setData('thothBookId', $thothBookId);
             $this->registerMetadata($publication, $thothBookId);
 
             $this->contributionService->registerByPublication($publication);
@@ -97,17 +101,34 @@ class ThothBookRegistrationService
             $this->languageService->registerByPublication($publication);
             $this->subjectService->registerByPublication($publication);
             $this->referenceService->registerByPublication($publication);
-            $this->workRelationService->registerByPublication($publication, $thothImprintId);
-            $warning = $this->frontcoverService->sync($publication, $thothBookId);
-            $this->connection->transaction(function () use ($submission, $thothBookId): void {
-                $this->submissionRepository->edit($submission, ['thothWorkId' => $thothBookId]);
-            });
+            $this->workRelationService->registerByPublication(
+                $publication,
+                $thothImprintId,
+                static function (string $chapterId) use (&$createdChapterIds): void {
+                    $createdChapterIds[] = $chapterId;
+                }
+            );
+            $warning = $this->connection->transaction(
+                function () use ($publication, $submission, $thothBookId): ?string {
+                    $warning = $this->frontcoverService->sync($publication, $thothBookId);
+                    $this->submissionRepository->edit($submission, ['thothWorkId' => $thothBookId]);
+                    return $warning;
+                }
+            );
         } catch (Throwable $e) {
-            $publication->setData('thothBookId', $previousBookId);
-            try {
-                $this->repository->delete($thothBookId);
-            } catch (Throwable $compensationFailure) {
-                throw new ThothRegistrationException($thothBookId, $e, $compensationFailure);
+            foreach ($previousPublicationData as $field => $value) {
+                $publication->setData($field, $value);
+            }
+            $compensationFailures = [];
+            foreach ([...$createdChapterIds, $thothBookId] as $workId) {
+                try {
+                    $this->repository->delete($workId);
+                } catch (Throwable $compensationFailure) {
+                    $compensationFailures[$workId] = $compensationFailure;
+                }
+            }
+            if ($compensationFailures) {
+                throw new ThothRegistrationException($thothBookId, $e, $compensationFailures);
             }
             throw $e;
         }

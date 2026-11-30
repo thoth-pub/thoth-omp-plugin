@@ -121,7 +121,7 @@ class ThothServiceProvider implements ContainerProvider
 
         $container->singletonClass('bookRegistrationService', ThothBookRegistrationService::class, [
             new ThothBookFactory(),
-            'bookRepository',
+            'workRepository',
             'abstractService',
             'contributionService',
             'languageService',
