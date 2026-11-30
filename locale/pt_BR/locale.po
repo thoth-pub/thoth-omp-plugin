@@ -106,9 +106,6 @@ msgstr "Os metadados da submissão não podem ser enviados para Thoth devido aos
 msgid "plugins.generic.thoth.validation.isbn"
 msgstr "\"{$isbn}\" do formato de publicação \"{$formatName}\" não é um ISBN-13 válido."
 
-msgid "plugins.generic.thoth.validation.doiExists"
-msgstr "Um trabalho com o DOI \"{$doi}\" já existe."
-
 msgid "plugins.generic.thoth.validation.doiNotFound"
 msgstr "Não foi possível encontrar uma monografia ou capítulo no Thoth com o DOI \"{$doi}\"."
 
@@ -132,6 +129,45 @@ msgstr "Houve um problema ao enviar os metadados da submissão para Thoth. Por f
 
 msgid "plugins.generic.thoth.register.error.log"
 msgstr "Erro ao registrar metadados no Thoth: {$reason}"
+
+msgid "plugins.generic.thoth.register.failed"
+msgstr "O registro no Thoth falhou."
+
+msgid "plugins.generic.thoth.register.partial"
+msgstr "O registro falhou e alguns registros podem ter permanecido no Thoth. Entre em contato com o suporte do Thoth antes de tentar novamente."
+
+msgid "plugins.generic.thoth.register.remoteError"
+msgstr "O Thoth retornou um erro durante o registro."
+
+msgid "plugins.generic.thoth.register.permissionDenied"
+msgstr "O Thoth recusou a solicitação de registro. Verifique as credenciais do plugin e as permissões no Thoth."
+
+msgid "plugins.generic.thoth.register.duplicateDoi"
+msgstr "O DOI já está cadastrado no Thoth."
+
+msgid "plugins.generic.thoth.register.unsupportedFormat"
+msgstr "O Thoth recusou o formato do conteúdo enviado."
+
+msgid "plugins.generic.thoth.register.errorTarget"
+msgstr "{$target}: {$reason}"
+
+msgid "plugins.generic.thoth.register.target.book"
+msgstr "Livro"
+
+msgid "plugins.generic.thoth.register.chapterError"
+msgstr "Erro ao registrar o capítulo {$chapter}: {$reason}"
+
+msgid "plugins.generic.thoth.register.bookError"
+msgstr "Erro ao registrar o livro: {$reason}"
+
+msgid "plugins.generic.thoth.register.bookErrorWithTitle"
+msgstr "Erro ao registrar o livro {$title}: {$reason}"
+
+msgid "plugins.generic.thoth.register.target.title"
+msgstr "Título"
+
+msgid "plugins.generic.thoth.register.target.publicationFormat"
+msgstr "Formato de publicação"
 
 msgid "plugins.generic.thoth.update"
 msgstr "Atualizar Metadados"

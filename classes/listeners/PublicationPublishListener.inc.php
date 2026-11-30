@@ -16,9 +16,6 @@
 
 use APP\core\Application;
 use APP\facades\Repo;
-use ThothApi\Exception\QueryException;
-
-import('plugins.generic.thoth.classes.exceptions.ThothRegistrationException');
 
 import('plugins.generic.thoth.classes.facades.ThothService');
 import('plugins.generic.thoth.classes.notification.ThothNotification');
@@ -66,9 +63,13 @@ class PublicationPublishListener
                     Repo::submission()->edit($submission, ['thothWorkId' => $workId]);
                 }
             );
-        } catch (QueryException | ThothRegistrationException $e) {
-            $error = $e instanceof ThothRegistrationException ? $e->getMessage() : $e;
-            $thothNotification->notifyError($request, $submission, $error);
+        } catch (Throwable $e) {
+            $thothNotification->notifyRegistrationError(
+                $request,
+                $submission,
+                $e,
+                ThothErrorFormatter::registrationMessage($e, $publication)
+            );
             return false;
         }
 

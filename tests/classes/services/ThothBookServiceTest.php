@@ -329,7 +329,7 @@ class ThothBookServiceTest extends PKPTestCase
         $errors = $service->validate($mockPublication);
 
         $this->assertEquals([
-            '##plugins.generic.thoth.validation.doiExists##',
+            '##plugins.generic.thoth.register.bookError##',
         ], $errors);
     }
 

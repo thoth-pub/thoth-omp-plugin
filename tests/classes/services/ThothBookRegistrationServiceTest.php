@@ -17,12 +17,15 @@ require_once(__DIR__ . '/../../../vendor/autoload.php');
  * @brief Test class for the ThothBookRegistrationService class
  */
 
+use APP\core\Request;
 use APP\monograph\Chapter;
 use APP\monograph\ChapterDAO;
 use APP\publication\Repository as PublicationRepository;
 use Illuminate\Support\Facades\DB;
+use PKP\core\Registry;
 use PKP\db\DAORegistry;
 use PKP\db\DAOResultFactory;
+use PKP\site\Site;
 use ThothApi\Exception\QueryException;
 use ThothApi\GraphQL\Client as ThothClient;
 use ThothApi\GraphQL\Enums\WorkStatus;
@@ -51,6 +54,11 @@ import('plugins.generic.thoth.classes.services.ThothWorkRelationService');
 
 class ThothBookRegistrationServiceTest extends PKPTestCase
 {
+    protected function getMockedRegistryKeys(): array
+    {
+        return ['request'];
+    }
+
     protected function getMockedDAOs(): array
     {
         return ['ChapterDAO'];
@@ -192,8 +200,14 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
     }
 
     /** @dataProvider chapterFailureStages */
-    public function testRollsBackTrackedWorks(string $stage): void
+    public function testRollsBackTrackedWorks(string $stage, bool $chapterFailure): void
     {
+        $site = new Site();
+        $site->setPrimaryLocale('es');
+        $request = $this->createStub(Request::class);
+        $request->method('getSite')->willReturn($site);
+        Registry::set('request', $request);
+
         $failure = new QueryException(['message' => 'Registration failed']);
         $publication = $this->makePublication();
         $deleted = [];
@@ -202,8 +216,15 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
         try {
             $service->register($publication, 'imprint');
             self::fail('The registration error must be propagated.');
-        } catch (QueryException $exception) {
-            self::assertSame($failure, $exception);
+        } catch (QueryException | ThothChapterRegistrationException $exception) {
+            if ($chapterFailure) {
+                self::assertInstanceOf(ThothChapterRegistrationException::class, $exception);
+                self::assertSame(2, $exception->chapterNumber);
+                self::assertSame('Research methods 2', $exception->chapterTitle);
+                self::assertSame($failure, $exception->getPrevious());
+            } else {
+                self::assertSame($failure, $exception);
+            }
             self::assertSame(['chapter-1', 'chapter-2', 'book'], $deleted);
             self::assertSame('previous-book', $publication->getData('thothBookId'));
         }
@@ -212,9 +233,9 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
     public static function chapterFailureStages(): array
     {
         return [
-            'chapter metadata' => ['metadata'],
-            'chapter relation' => ['relation'],
-            'cover synchronization' => ['cover'],
+            'chapter metadata' => ['metadata', true],
+            'chapter relation' => ['relation', true],
+            'cover synchronization' => ['cover', false],
         ];
     }
 
@@ -310,6 +331,10 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
         foreach ([1, 2] as $sequence) {
             $chapter = new Chapter();
             $chapter->setSequence($sequence);
+            $chapter->setData('title', [
+                'es' => "Métodos de investigación {$sequence}",
+                'en' => "Research methods {$sequence}",
+            ]);
             $chapter->setData('publicationId', $publication->getId());
             $chapters[] = $chapter;
         }
