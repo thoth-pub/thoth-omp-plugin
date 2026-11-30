@@ -13,9 +13,6 @@
  * @brief Trigger actions on publication publish event
  */
 
-use ThothApi\Exception\QueryException;
-
-import('plugins.generic.thoth.classes.exceptions.ThothRegistrationException');
 
 import('plugins.generic.thoth.classes.facades.ThothService');
 
@@ -54,23 +51,32 @@ class PublicationPublishListener
 
         $thothImprintId = $request->getUserVar('thothImprintId');
         $thothNotification = new ThothNotification();
+        $registeredSubmission = $submission;
         try {
             $registrationResult = ThothService::bookRegistration()->register(
                 $publication,
                 $thothImprintId,
-                static function (string $workId) use (&$submission, $request): void {
-                    $submission = Services::get('submission')->edit($submission, ['thothWorkId' => $workId], $request);
+                static function (string $workId) use (&$registeredSubmission, $submission, $request): void {
+                    $registeredSubmission = Services::get('submission')->edit(
+                        $submission,
+                        ['thothWorkId' => $workId],
+                        $request
+                    );
                 }
             );
-        } catch (QueryException | ThothRegistrationException $e) {
-            $error = $e instanceof ThothRegistrationException ? $e->getMessage() : $e;
-            $thothNotification->notifyError($request, $submission, $error);
+        } catch (Throwable $e) {
+            $thothNotification->notifyRegistrationError(
+                $request,
+                $submission,
+                $e,
+                ThothErrorFormatter::registrationMessage($e, $publication)
+            );
             return false;
         }
 
-        $thothNotification->notifySuccess($request, $submission);
+        $thothNotification->notifySuccess($request, $registeredSubmission);
         if ($warning = $registrationResult->getWarning()) {
-            $thothNotification->notifyWarning($request, $submission, $warning);
+            $thothNotification->notifyWarning($request, $registeredSubmission, $warning);
         }
 
         return false;

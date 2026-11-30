@@ -20,9 +20,40 @@ use ThothApi\Exception\QueryException;
 
 require_once __DIR__ . '/../../../vendor/autoload.php';
 require_once __DIR__ . '/../../../classes/notification/ThothErrorFormatter.inc.php';
+require_once __DIR__ . '/../../../classes/exceptions/ThothChapterRegistrationException.inc.php';
 
 class ThothErrorFormatterTest extends TestCase
 {
+    public function testRegistrationSeparatesThothRejectionsFromTransportFailures(): void
+    {
+        $rejection = new QueryException(
+            ['message' => 'A work with this DOI already exists.'],
+            'mutation { createWork { workId } }',
+            null,
+            null,
+            200
+        );
+        $chapter = new ThothChapterRegistrationException(2, $rejection, 'Research methods');
+        $reason = __('plugins.generic.thoth.register.duplicateDoi');
+
+        self::assertSame(
+            __('plugins.generic.thoth.register.chapterError', ['chapter' => 'Research methods', 'reason' => $reason]),
+            ThothErrorFormatter::registrationMessage($chapter)
+        );
+        self::assertSame(
+            __('plugins.generic.thoth.register.bookError', ['reason' => $reason]),
+            ThothErrorFormatter::registrationMessage($rejection)
+        );
+        self::assertSame(
+            __('plugins.generic.thoth.connectionError'),
+            ThothErrorFormatter::registrationMessage(new QueryException(['message' => 'Connection timed out']))
+        );
+        self::assertSame(
+            __('plugins.generic.thoth.register.failed'),
+            ThothErrorFormatter::registrationMessage(new RuntimeException('Internal diagnostic'))
+        );
+    }
+
     public function testMessageIncludesEscapedCause(): void
     {
         $this->assertSame(

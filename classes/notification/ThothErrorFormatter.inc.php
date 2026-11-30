@@ -68,6 +68,71 @@ REGEX;
             . ($escape ? htmlspecialchars($reason, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : $reason);
     }
 
+    public static function registrationMessage(Throwable $error, $publication = null): string
+    {
+        if ($error instanceof ThothRegistrationException) {
+            return __('plugins.generic.thoth.register.partial');
+        }
+        $chapterError = $error instanceof ThothChapterRegistrationException;
+        $queryError = $chapterError ? $error->getPrevious() : $error;
+        if (!$queryError instanceof QueryException) {
+            return __('plugins.generic.thoth.register.failed');
+        }
+        $status = $queryError->getStatusCode();
+        if ($status === null || $status >= 500) {
+            return __('plugins.generic.thoth.connectionError');
+        }
+        if ($status === 401 || $status === 403) {
+            return __('plugins.generic.thoth.register.permissionDenied');
+        }
+        $messageKey = 'plugins.generic.thoth.register.remoteError';
+        if ($status === 200) {
+            $knownMessages = [
+                'A work with this DOI already exists' => 'plugins.generic.thoth.register.duplicateDoi',
+                'Unsupported file format' => 'plugins.generic.thoth.register.unsupportedFormat',
+            ];
+            $messageKey = $knownMessages[rtrim(trim($queryError->getMessage()), '.')] ?? $messageKey;
+        }
+        $reason = __($messageKey);
+        if ($chapterError) {
+            return __('plugins.generic.thoth.register.chapterError', [
+                'chapter' => $error->chapterTitle !== '' ? $error->chapterTitle : $error->chapterNumber,
+                'reason' => $reason,
+            ]);
+        }
+
+        $operation = self::context($queryError)['field'] ?? null;
+        if ($operation === 'createWork' && $messageKey === 'plugins.generic.thoth.register.duplicateDoi') {
+            return self::bookDuplicateDoi($publication);
+        }
+        $targets = [
+            'createWork' => 'plugins.generic.thoth.register.target.book',
+            'createTitle' => 'plugins.generic.thoth.register.target.title',
+            'createPublication' => 'plugins.generic.thoth.register.target.publicationFormat',
+        ];
+        $target = isset($targets[$operation]) ? __($targets[$operation]) : null;
+
+        return $target === null
+            ? $reason
+            : __('plugins.generic.thoth.register.errorTarget', ['target' => $target, 'reason' => $reason]);
+    }
+
+    public static function bookDuplicateDoi($publication): string
+    {
+        try {
+            $title = $publication === null ? null : $publication->getLocalizedData('title');
+        } catch (Throwable $titleError) {
+            // A title lookup must not replace the original registration error.
+            $title = null;
+        }
+        $title = is_string($title) ? trim(PKPString::html2text($title)) : '';
+        $reason = __('plugins.generic.thoth.register.duplicateDoi');
+
+        return $title === ''
+            ? __('plugins.generic.thoth.register.bookError', ['reason' => $reason])
+            : __('plugins.generic.thoth.register.bookErrorWithTitle', ['title' => $title, 'reason' => $reason]);
+    }
+
     public static function context($error, array $context = []): array
     {
         $context['reason'] = self::reason($error);

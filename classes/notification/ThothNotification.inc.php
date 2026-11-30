@@ -34,6 +34,20 @@ class ThothNotification
         );
     }
 
+    public function notifyRegistrationError(
+        $request,
+        $submission,
+        \Throwable $error,
+        string $message,
+        bool $disableNotification = false
+    ): void {
+        if (!$disableNotification) {
+            // The legacy notification template inserts the stored message as HTML text.
+            $this->sendNotification($request, NOTIFICATION_TYPE_ERROR, str_replace('<', '&lt;', $message));
+        }
+        $this->logInfo($request, $submission, 'plugins.generic.thoth.register.error.log', $error, $message);
+    }
+
     public function notifyWarning($request, $submission, $messageKey)
     {
         $notificationMgr = new NotificationManager();
@@ -51,18 +65,21 @@ class ThothNotification
         if ($reason !== null && $reason !== '') {
             $contents .= "\n" . $reason;
         }
-        $currentUser = $request->getUser();
-        $notificationMgr = new NotificationManager();
-        $notificationMgr->createTrivialNotification(
-            $currentUser->getId(),
-            $notificationType,
-            ['contents' => $contents]
-        );
-
+        $this->sendNotification($request, $notificationType, $contents);
         $this->logInfo($request, $submission, $messageKey . '.log', $error);
     }
 
-    public function logInfo($request, $submission, $messageKey, $error = null)
+    private function sendNotification($request, $notificationType, string $contents): void
+    {
+        $notificationMgr = new NotificationManager();
+        $notificationMgr->createTrivialNotification(
+            $request->getUser()->getId(),
+            $notificationType,
+            ['contents' => $contents]
+        );
+    }
+
+    public function logInfo($request, $submission, $messageKey, $error = null, ?string $publicReason = null)
     {
         if ($error !== null) {
             ThothErrorFormatter::log($error, [
@@ -71,7 +88,7 @@ class ThothNotification
                 'action' => $messageKey,
             ]);
         }
-        $error = $this->normalizeError($error);
+        $reason = $publicReason ?? $this->normalizeError($error);
         import('lib.pkp.classes.log.SubmissionLog');
         import('classes.log.SubmissionEventLogEntry');
         SubmissionLog::logEvent(
@@ -79,7 +96,7 @@ class ThothNotification
             $submission,
             SUBMISSION_LOG_TYPE_DEFAULT,
             $messageKey,
-            ['reason' => $error]
+            ['reason' => $reason]
         );
     }
 

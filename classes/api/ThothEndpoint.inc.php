@@ -142,7 +142,7 @@ class ThothEndpoint
             $failure['errors'] = ThothService::book()->validate($publication);
         } catch (Exception $e) {
             ThothErrorFormatter::log($e, ['action' => __METHOD__]);
-            $failure['errors'][] = ThothErrorFormatter::message(__('plugins.generic.thoth.connectionError'), $e);
+            $failure['errors'][] = ThothErrorFormatter::registrationMessage($e);
         }
 
         if ($failure['errors']) {
@@ -151,30 +151,38 @@ class ThothEndpoint
 
         AppLocale::requireComponents(LOCALE_COMPONENT_PKP_SUBMISSION, LOCALE_COMPONENT_APP_SUBMISSION);
 
-        $disableNotification = $params['disableNotification'] ?? false;
+        $disableNotification = (bool) ($params['disableNotification'] ?? false);
+        $registeredSubmission = $submission;
         try {
             $registrationResult = ThothService::bookRegistration()->register(
                 $publication,
                 $thothImprintId,
-                static function (string $workId) use (&$submission, $request): void {
-                    $submission = Services::get('submission')->edit($submission, ['thothWorkId' => $workId], $request);
+                static function (string $workId) use (&$registeredSubmission, $submission, $request): void {
+                    $registeredSubmission = Services::get('submission')->edit(
+                        $submission,
+                        ['thothWorkId' => $workId],
+                        $request
+                    );
                 }
             );
-        } catch (QueryException | ThothRegistrationException $e) {
-            $error = $e instanceof ThothRegistrationException ? $e->getMessage() : $e;
-            $this->handleNotification(
+        } catch (Throwable $e) {
+            $message = ThothErrorFormatter::registrationMessage($e, $publication);
+            (new ThothNotification())->notifyRegistrationError(
                 $request,
                 $submission,
-                false,
-                $disableNotification,
-                $error
+                $e,
+                $message,
+                $disableNotification || (bool) ($params['disableErrorNotification'] ?? false)
             );
-            $failure['errors'][] = __('plugins.generic.thoth.register.error.log', [
-                'reason' => ThothErrorFormatter::reason($error),
-            ]);
-            return $response->withStatus($e instanceof QueryException ? 403 : 500)->withJson($failure);
+            $failure['errors'][] = $message;
+            if ($e instanceof QueryException || $e instanceof ThothChapterRegistrationException) {
+                return $response->withStatus(403)->withJson($failure);
+            }
+            $failure['errorMessage'] = $message;
+            return $response->withStatus(500)->withJson($failure);
         }
 
+        $submission = $registeredSubmission;
         $this->handleNotification(
             $request,
             $submission,
