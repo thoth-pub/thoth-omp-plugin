@@ -130,16 +130,4 @@ class RegisterForm extends FormComponent
         ]));
         $this->linkTarget = ['workId' => $candidate['workId'], 'imprintId' => $candidate['imprintId']];
     }
-
-    public function getOptions($list)
-    {
-        $options = [];
-        foreach ($list as $value => $label) {
-            $options[] = [
-                'value' => $value,
-                'label' => $label,
-            ];
-        }
-        return $options;
-    }
 }

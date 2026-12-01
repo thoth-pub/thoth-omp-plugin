@@ -130,7 +130,6 @@ class ThothEndpoint
     public function register($slimRequest, $response, $args)
     {
         $request = Application::get()->getRequest();
-        $handler = $request->getRouter()->getHandler();
         $submissionId = (int) $args['submissionId'];
         $submission = Repo::submission()->get($submissionId);
         $params = $slimRequest->getParsedBody();
