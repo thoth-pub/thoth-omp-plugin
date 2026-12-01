@@ -7,9 +7,6 @@ msgstr "Integrate OMP with Thoth for communication and synchronization of book d
 msgid "plugins.generic.thoth.navigation.thoth"
 msgstr "Thoth"
 
-msgid "plugins.generic.thoth.settings.title"
-msgstr "Thoth API Settings"
-
 msgid "plugins.generic.thoth.settings.customThothApi"
 msgstr "Custom Thoth API"
 
@@ -37,9 +34,6 @@ msgstr "Invalid personal access token"
 msgid "plugins.generic.thoth.settings.secretKeyEmpty"
 msgstr "Your site administrator must set a secret in the config file ('api_key_secret')."
 
-msgid "plugins.generic.thoth.credentialsMissing"
-msgstr "Thoth personal access token not configured."
-
 msgid "plugins.generic.thoth.field.place.label"
 msgstr "Place of Publication"
 
@@ -64,9 +58,6 @@ msgstr "Monograph"
 msgid "plugins.generic.thoth.workType.textbook"
 msgstr "Textbook"
 
-msgid "plugins.generic.thoth.thothBook"
-msgstr "Thoth Book: "
-
 msgid "plugins.generic.thoth.imprint"
 msgstr "Imprint"
 
@@ -75,9 +66,6 @@ msgstr "Select a imprint."
 
 msgid "plugins.generic.thoth.connectionError"
 msgstr "There was a problem connecting to Thoth. Please try again later."
-
-msgid "plugins.generic.thoth.status.registered"
-msgstr "Registered"
 
 msgid "plugins.generic.thoth.status.unregistered"
 msgstr "Unregistered"
@@ -241,14 +229,8 @@ msgstr "Publication format"
 msgid "plugins.generic.thoth.update"
 msgstr "Update Metadata"
 
-msgid "plugins.generic.thoth.update.success"
-msgstr "Metadata successfully updated in Thoth."
-
 msgid "plugins.generic.thoth.update.success.log"
 msgstr "Submission metadata updated in Thoth."
-
-msgid "plugins.generic.thoth.update.error"
-msgstr "There was a problem updating metadata in Thoth. Please try again later."
 
 msgid "plugins.generic.thoth.update.error.log"
 msgstr "Error updating metadata in Thoth: {$reason}"

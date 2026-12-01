@@ -124,16 +124,4 @@ class RegisterForm extends FormComponent
         $this->addHiddenField('workId', $candidate['workId']);
         $this->addHiddenField('imprintId', $candidate['imprintId']);
     }
-
-    public function getOptions($list)
-    {
-        $options = [];
-        foreach ($list as $value => $label) {
-            $options[] = [
-                'value' => $value,
-                'label' => $label,
-            ];
-        }
-        return $options;
-    }
 }

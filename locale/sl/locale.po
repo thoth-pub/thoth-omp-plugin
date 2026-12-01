@@ -18,9 +18,6 @@ msgstr "Povezuje OMP s Thothom za komunikacijo in sinhronizacijo podatkov o knji
 msgid "plugins.generic.thoth.navigation.thoth"
 msgstr "Thoth"
 
-msgid "plugins.generic.thoth.settings.title"
-msgstr "Nastavitve API-ja Thoth"
-
 msgid "plugins.generic.thoth.settings.customThothApi"
 msgstr "API Thoth po meri"
 
@@ -48,9 +45,6 @@ msgstr "Neveljaven osebni dostopni žeton"
 msgid "plugins.generic.thoth.settings.secretKeyEmpty"
 msgstr "Skrbnik spletnega mesta mora v konfiguracijski datoteki nastaviti skrivnost ('api_key_secret')."
 
-msgid "plugins.generic.thoth.credentialsMissing"
-msgstr "Osebni dostopni žeton za Thoth ni nastavljen."
-
 msgid "plugins.generic.thoth.field.place.label"
 msgstr "Kraj objave"
 
@@ -75,9 +69,6 @@ msgstr "Monografija"
 msgid "plugins.generic.thoth.workType.textbook"
 msgstr "Učbenik"
 
-msgid "plugins.generic.thoth.thothBook"
-msgstr "Knjiga v Thothu: "
-
 msgid "plugins.generic.thoth.imprint"
 msgstr "Kolofon"
 
@@ -86,9 +77,6 @@ msgstr "Izberite kolofon."
 
 msgid "plugins.generic.thoth.connectionError"
 msgstr "Pri povezovanju s Thothom je prišlo do težave. Poskusite znova pozneje."
-
-msgid "plugins.generic.thoth.status.registered"
-msgstr "Registrirano"
 
 msgid "plugins.generic.thoth.status.unregistered"
 msgstr "Neregistrirano"
@@ -249,14 +237,8 @@ msgstr "Format publikacije"
 msgid "plugins.generic.thoth.update"
 msgstr "Posodobi metapodatke"
 
-msgid "plugins.generic.thoth.update.success"
-msgstr "Metapodatki so bili uspešno posodobljeni v Thothu."
-
 msgid "plugins.generic.thoth.update.success.log"
 msgstr "Metapodatki prispevka so bili posodobljeni v Thothu."
-
-msgid "plugins.generic.thoth.update.error"
-msgstr "Pri posodabljanju metapodatkov v Thothu je prišlo do težave. Poskusite znova pozneje."
 
 msgid "plugins.generic.thoth.update.error.log"
 msgstr "Napaka pri posodabljanju metapodatkov v Thothu: {$reason}"
