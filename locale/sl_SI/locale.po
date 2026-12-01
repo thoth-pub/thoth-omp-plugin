@@ -48,9 +48,6 @@ msgstr "Neveljaven osebni dostopni žeton"
 msgid "plugins.generic.thoth.settings.secretKeyEmpty"
 msgstr "Skrbnik spletnega mesta mora v konfiguracijski datoteki nastaviti skrivnost ('api_key_secret')."
 
-msgid "plugins.generic.thoth.credentialsMissing"
-msgstr "Osebni dostopni žeton za Thoth ni nastavljen."
-
 msgid "plugins.generic.thoth.field.place.label"
 msgstr "Kraj objave"
 
@@ -71,9 +68,6 @@ msgstr "Monografija"
 
 msgid "plugins.generic.thoth.workType.textbook"
 msgstr "Učbenik"
-
-msgid "plugins.generic.thoth.thothBook"
-msgstr "Knjiga v Thothu: "
 
 msgid "plugins.generic.thoth.imprint"
 msgstr "Kolofon"
@@ -113,9 +107,6 @@ msgstr "Metapodatkov prispevka ni mogoče poslati v Thoth zaradi naslednjih napa
 
 msgid "plugins.generic.thoth.validation.isbn"
 msgstr "\"{$isbn}\" formata publikacije \"{$formatName}\" ni veljaven ISBN-13."
-
-msgid "plugins.generic.thoth.validation.doiNotFound"
-msgstr "Dela z DOI-jem \"{$doi}\" ni bilo mogoče najti."
 
 msgid "plugins.generic.thoth.validation.landingPageExists"
 msgstr "Delo s pristajalno stranjo \"{$landingPage}\" že obstaja."
@@ -246,14 +237,8 @@ msgstr "Format publikacije"
 msgid "plugins.generic.thoth.update"
 msgstr "Posodobi metapodatke"
 
-msgid "plugins.generic.thoth.update.success"
-msgstr "Metapodatki so bili uspešno posodobljeni v Thothu."
-
 msgid "plugins.generic.thoth.update.success.log"
 msgstr "Metapodatki prispevka so bili posodobljeni v Thothu."
-
-msgid "plugins.generic.thoth.update.error"
-msgstr "Pri posodabljanju metapodatkov v Thothu je prišlo do težave. Poskusite znova pozneje."
 
 msgid "plugins.generic.thoth.update.error.log"
 msgstr "Napaka pri posodabljanju metapodatkov v Thothu: {$reason}"

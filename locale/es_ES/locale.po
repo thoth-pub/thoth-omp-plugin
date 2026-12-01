@@ -37,9 +37,6 @@ msgstr "Token de acceso personal no válido"
 msgid "plugins.generic.thoth.settings.secretKeyEmpty"
 msgstr "El administrador de su sitio debe establecer un secreto en el archivo de configuración ('api_key_secret')."
 
-msgid "plugins.generic.thoth.credentialsMissing"
-msgstr "Token de acceso personal de Thoth no configurado."
-
 msgid "plugins.generic.thoth.field.place.label"
 msgstr "Lugar de Publicación"
 
@@ -60,9 +57,6 @@ msgstr "Monografía"
 
 msgid "plugins.generic.thoth.workType.textbook"
 msgstr "Libro de Texto"
-
-msgid "plugins.generic.thoth.thothBook"
-msgstr "Libro de Thoth: "
 
 msgid "plugins.generic.thoth.imprint"
 msgstr "Impresión"
@@ -102,9 +96,6 @@ msgstr "Los metadatos de envio no pueden ser enviados a Thoth debido a los sigui
 
 msgid "plugins.generic.thoth.validation.isbn"
 msgstr "\"{$isbn}\" del formato de publicación \"{$formatName}\" no es un ISBN-13 válido."
-
-msgid "plugins.generic.thoth.validation.doiNotFound"
-msgstr "No se pudo encontrar una monografía o capítulo en Thoth con el DOI \"{$doi}\"."
 
 msgid "plugins.generic.thoth.validation.landingPageExists"
 msgstr "Un trabajo con la página de destino \"{$landingPage}\" ya existe."
@@ -171,14 +162,8 @@ msgstr "Formato de publicación"
 msgid "plugins.generic.thoth.update"
 msgstr "Actualizar Metadatos"
 
-msgid "plugins.generic.thoth.update.success"
-msgstr "Metadatos actualizados correctamente en Thoth."
-
 msgid "plugins.generic.thoth.update.success.log"
 msgstr "Metadatos actualizados en Thoth."
-
-msgid "plugins.generic.thoth.update.error"
-msgstr "Se ha producido un problema al actualizar los metadatos en Thoth Vuelva a intentarlo más tarde."
 
 msgid "plugins.generic.thoth.update.error.log"
 msgstr "Error al actualizar metadatos en Thoth: {$reason}"
