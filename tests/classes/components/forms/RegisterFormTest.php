@@ -9,7 +9,9 @@
  */
 
 import('plugins.generic.thoth.classes.components.forms.RegisterForm');
+require_once __DIR__ . '/../../../../vendor/autoload.php';
 import('lib.pkp.tests.PKPTestCase');
+import('classes.submission.Submission');
 
 class RegisterFormTest extends PKPTestCase
 {
@@ -20,5 +22,36 @@ class RegisterFormTest extends PKPTestCase
 
         self::assertStringContainsString(__('plugins.generic.thoth.register.confirmation'), $confirmation['description']);
         self::assertStringContainsString(__('plugins.generic.thoth.register.forthcomingNotice'), $confirmation['description']);
+    }
+
+    public function testShowsTheDuplicateDoiWarningBeforeOfferingToLink(): void
+    {
+        $details = '<table class="pkpTable"><tr><th>Status</th><td>Forthcoming</td></tr></table>';
+        $form = new RegisterForm('/linkThothWork', [], WORK_TYPE_AUTHORED_WORK, ['Duplicate DOI'], [
+            'workId' => 'existing-work',
+            'imprintId' => 'imprint',
+            'description' => $details,
+        ]);
+        self::assertCount(2, $form->fields);
+        $warning = $form->fields[0]->getConfig();
+        $confirmation = $form->fields[1]->getConfig();
+
+        self::assertSame('registerNotice', $warning['name']);
+        self::assertSame(ThothValidationMessageFormatter::formatWarning(['Duplicate DOI']), $warning['description']);
+        self::assertSame('linkDetails', $confirmation['name']);
+        self::assertSame(__('plugins.generic.thoth.link'), $form->pages[0]['submitButton']['label']);
+        self::assertSame(['workId' => 'existing-work', 'imprintId' => 'imprint'], $form->getConfig()['linkTarget']);
+        self::assertSame($details, $confirmation['description']);
+    }
+
+    public function testShowsOnlyTheWarningWhenNoWorkCanBeLinked(): void
+    {
+        $form = new RegisterForm('/register', [], WORK_TYPE_AUTHORED_WORK, ['Duplicate DOI']);
+
+        self::assertCount(1, $form->fields);
+        $warning = $form->fields[0]->getConfig();
+        self::assertSame('registerNotice', $warning['name']);
+        self::assertStringContainsString(__('plugins.generic.thoth.register.warning'), $warning['description']);
+        self::assertArrayNotHasKey('submitButton', $form->pages[0]);
     }
 }

@@ -17,8 +17,6 @@
 import('lib.pkp.classes.services.PKPSchemaService');
 import('plugins.generic.thoth.classes.services.ThothFrontcoverService');
 
-require_once __DIR__ . '/../notification/ThothErrorFormatter.inc.php';
-
 class ThothBookService
 {
     public $factory;
@@ -145,7 +143,7 @@ class ThothBookService
         if ($doi = $thothBook->getDoi()) {
             $retrievedThothBook = $this->repository->getByDoi($doi);
             if ($retrievedThothBook !== null) {
-                $errors[] = ThothErrorFormatter::bookDuplicateDoi($publication);
+                $errors[] = __('plugins.generic.thoth.validation.doiExists', ['doi' => $doi]);
             }
         }
 

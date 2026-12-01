@@ -89,6 +89,11 @@ class ThothService
         return ThothContainer::getInstance()->get('titleService');
     }
 
+    public static function workLink()
+    {
+        return ThothContainer::getInstance()->get('workLinkService');
+    }
+
     public static function workRelation()
     {
         return ThothContainer::getInstance()->get('workRelationService');

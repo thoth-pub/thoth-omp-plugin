@@ -55,13 +55,22 @@ class ThothEndpointTest extends PKPTestCase
                 $routeNames[] = $definition['handler'][1];
             }
         }
+        $linkRoute = array_values(array_filter(
+            $endpoints['PUT'],
+            static function ($route): bool {
+                return $route['handler'][1] === 'linkWork';
+            }
+        ));
+        self::assertCount(1, $linkRoute);
+        self::assertSame([ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR], $linkRoute[0]['roles']);
+        self::assertStringEndsWith('/linkThothWork', $linkRoute[0]['pattern']);
         $this->assertContains('uploadFeatureVideo', $routeNames);
         foreach ($routeNames as $routeName) {
             $this->assertContains($routeName, $handler->requiresSubmissionAccess);
         }
         $this->assertContains('editPublication', $handler->requiresPublicationWriteAccess);
         $this->assertSame(
-            ['synchronize'],
+            ['linkWork', 'synchronize'],
             array_values(array_intersect($routeNames, $handler->requiresPublicationWriteAccess))
         );
     }

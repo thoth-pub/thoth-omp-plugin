@@ -103,7 +103,7 @@ class ThothBookFactory
                 foreach ($identificationCodes as $identificationCode) {
                     if ($identificationCode->getCode() == '06') {
                         $doi = $identificationCode->getValue();
-                        if (str_contains($doi, 'doi.org')) {
+                        if (strpos($doi, 'doi.org') !== false) {
                             $doi = str_replace('https://doi.org/', '', $doi);
                         }
                         break 2;
@@ -116,6 +116,6 @@ class ThothBookFactory
             return $doi;
         }
 
-        return DoiFormatter::resolveUrl($doi);
+        return rawurldecode(DoiFormatter::resolveUrl($doi));
     }
 }

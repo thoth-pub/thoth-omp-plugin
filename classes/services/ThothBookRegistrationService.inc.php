@@ -71,13 +71,40 @@ class ThothBookRegistrationService
         foreach (['thothBookId', 'thothUploadFrontcover', 'thothFrontcoverSha256', 'thothFrontcoverUrl'] as $field) {
             $previousPublicationData[$field] = $publication->getData($field);
         }
-        $thothBookId = $this->repository->add($thothBook);
+        $submissionId = (int) $publication->getData('submissionId');
+        $submission = $submissionId ? Services::get('submission')->get($submissionId) : null;
+        if ($submissionId && !$submission) {
+            throw new RuntimeException('The submission no longer exists.');
+        }
+        $contextId = $submission ? (int) $submission->getData('contextId') : null;
+        $thothBookId = null;
         $createdChapterIds = [];
 
-        try {
+        $register = function () use (
+            $publication,
+            $thothBook,
+            $thothImprintId,
+            $submissionId,
+            $contextId,
+            $persistWorkId,
+            &$thothBookId,
+            &$createdChapterIds
+        ): ?string {
+            $current = null;
+            if ($contextId !== null) {
+                // Use the same lock as linking before a new work is visible in Thoth.
+                Capsule::connection()->table('presses')->where('press_id', $contextId)->lockForUpdate()->first();
+                Capsule::connection()->table('submissions')
+                    ->where('submission_id', $submissionId)->lockForUpdate()->first();
+                $current = Services::get('submission')->get($submissionId);
+                if (!$current || (int) $current->getData('contextId') !== $contextId || $current->getData('thothWorkId')) {
+                    throw new RuntimeException('The submission already has a Thoth link or no longer exists.');
+                }
+            }
+
+            $thothBookId = $this->repository->add($thothBook);
             $publication->setData('thothBookId', $thothBookId);
             $this->registerMetadata($publication, $thothBookId);
-
             $this->contributionService->registerByPublication($publication);
             $this->publicationService->registerByPublication($publication);
             $this->languageService->registerByPublication($publication);
@@ -90,34 +117,31 @@ class ThothBookRegistrationService
                     $createdChapterIds[] = $chapterId;
                 }
             );
-            $warning = null;
-            if ($this->frontcoverService || $persistWorkId !== null) {
-                $warning = Capsule::connection()->transaction(
-                    function () use ($publication, $thothBookId, $persistWorkId): ?string {
-                        $warning = $this->frontcoverService
-                            ? $this->frontcoverService->sync($publication, $thothBookId)
-                            : null;
-                        if ($persistWorkId !== null) {
-                            $persistWorkId($thothBookId);
-                        }
-                        return $warning;
-                    }
-                );
+
+            $warning = $this->frontcoverService ? $this->frontcoverService->sync($publication, $thothBookId) : null;
+            if ($persistWorkId !== null) {
+                $persistWorkId($thothBookId, $current);
             }
+            return $warning;
+        };
+
+        try {
+            $warning = $contextId !== null || $this->frontcoverService || $persistWorkId !== null
+                ? Capsule::connection()->transaction($register)
+                : $register();
         } catch (Throwable $e) {
             foreach ($previousPublicationData as $field => $value) {
                 $publication->setData($field, $value);
             }
-            $compensationFailures = [];
-            foreach (array_merge($createdChapterIds, [$thothBookId]) as $workId) {
+            if ($thothBookId !== null) {
                 try {
-                    $this->repository->delete($workId);
+                    $compensationFailures = $this->compensate($contextId, $thothBookId, $createdChapterIds);
                 } catch (Throwable $compensationFailure) {
-                    $compensationFailures[$workId] = $compensationFailure;
+                    $compensationFailures = [$thothBookId => $compensationFailure];
                 }
-            }
-            if ($compensationFailures) {
-                throw new ThothRegistrationException($e, $compensationFailures);
+                if ($compensationFailures) {
+                    throw new ThothRegistrationException($e, $compensationFailures);
+                }
             }
             throw $e;
         }
@@ -125,6 +149,30 @@ class ThothBookRegistrationService
         $registrationResult = new ThothBookRegistrationResult($thothBookId);
         $registrationResult->setWarning($warning);
         return $registrationResult;
+    }
+
+    private function compensate(?int $contextId, string $workId, array $chapterIds): array
+    {
+        $deleteWorks = function () use ($contextId, $workId, $chapterIds): array {
+            if ($contextId !== null) {
+                Capsule::connection()->table('presses')->where('press_id', $contextId)->lockForUpdate()->first();
+                if (DAORegistry::getDAO('SubmissionDAO')->getIdsBySetting('thothWorkId', $workId, $contextId)) {
+                    return [];
+                }
+            }
+
+            $failures = [];
+            foreach (array_merge($chapterIds, [$workId]) as $createdId) {
+                try {
+                    $this->repository->delete($createdId);
+                } catch (Throwable $e) {
+                    $failures[$createdId] = $e;
+                }
+            }
+            return $failures;
+        };
+
+        return $contextId !== null ? Capsule::connection()->transaction($deleteWorks) : $deleteWorks();
     }
 
     private function registerMetadata($publication, $thothBookId)
