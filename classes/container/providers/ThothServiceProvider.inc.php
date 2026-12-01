@@ -30,6 +30,7 @@ import('plugins.generic.thoth.classes.services.ThothReferenceService');
 import('plugins.generic.thoth.classes.services.ThothSubjectService');
 import('plugins.generic.thoth.classes.services.ThothTitleService');
 import('plugins.generic.thoth.classes.services.ThothWorkRelationService');
+import('plugins.generic.thoth.classes.services.ThothWorkLinkService');
 
 class ThothServiceProvider implements ContainerProvider
 {
@@ -71,6 +72,11 @@ class ThothServiceProvider implements ContainerProvider
             'titleService',
             'workRelationService',
             'frontcoverService',
+        ]);
+
+        $container->singletonClass('workLinkService', ThothWorkLinkService::class, [
+            'bookRepository',
+            new ThothBookFactory(),
         ]);
 
         $container->singletonClass('chapterService', ThothChapterService::class, [

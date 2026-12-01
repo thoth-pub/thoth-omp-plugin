@@ -383,3 +383,24 @@ msgstr "Preklicano"
 
 msgid "plugins.generic.thoth.register.forthcomingNotice"
 msgstr "Ti naslovi bodo v Thoth označeni kot \"Forthcoming\", da lahko založnik pregleda trenutne metapodatke v zaledju Thoth. Naslove je treba v Thoth nastaviti na \"Active\", da bodo vključeni v povezane delovne procese."
+
+msgid "plugins.generic.thoth.validation.doiExists"
+msgstr "Delo z DOI-jem \"{$doi}\" že obstaja."
+
+msgid "plugins.generic.thoth.link"
+msgstr "Poveži"
+
+msgid "plugins.generic.thoth.link.confirm"
+msgstr "Ali želite to obstoječo knjigo povezati s prispevkom? Po potrditvi bodo metapodatki iz OMP sinhronizirani s Thothom. Metapodatki in poglavja, ki obstajajo samo v Thothu, bodo morda odstranjeni."
+
+msgid "plugins.generic.thoth.link.denied"
+msgstr "Poverilnica vtičnika ne dovoljuje urejanja del te založniške znamke."
+
+msgid "plugins.generic.thoth.link.changed"
+msgstr "Prispevek, delo ali založniška znamka se je spremenila. Znova odprite obrazec za registracijo in preverite podatke."
+
+msgid "plugins.generic.thoth.link.usedByAnotherSubmission"
+msgstr "To delo je že povezano z drugim prispevkom te založbe."
+
+msgid "plugins.generic.thoth.link.synchronizationFailed"
+msgstr "Delo je bilo povezano, vendar sinhronizacija metapodatkov ni uspela. Za ponovni poskus uporabite Posodobi metapodatke."

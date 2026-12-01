@@ -375,3 +375,24 @@ msgstr "Cancelado"
 
 msgid "plugins.generic.thoth.register.forthcomingNotice"
 msgstr "Observe que estes títulos serão marcados como \"Forthcoming\" na Thoth para permitir que a editora revise os metadados atuais no painel da Thoth. Os títulos ainda precisam ser definidos como \"Active\" na Thoth para serem incluídos nos fluxos de trabalho relacionados."
+
+msgid "plugins.generic.thoth.validation.doiExists"
+msgstr "Um trabalho com o DOI \"{$doi}\" já existe."
+
+msgid "plugins.generic.thoth.link"
+msgstr "Vincular"
+
+msgid "plugins.generic.thoth.link.confirm"
+msgstr "Deseja vincular este livro à submissão? Ao confirmar, os metadados do OMP serão sincronizados com o Thoth. Metadados e capítulos que só existem no Thoth podem ser removidos."
+
+msgid "plugins.generic.thoth.link.denied"
+msgstr "A credencial do plugin não tem permissão para editar obras neste selo editorial."
+
+msgid "plugins.generic.thoth.link.changed"
+msgstr "A submissão, a obra ou o selo editorial mudou. Abra novamente o formulário de registro e confira os dados."
+
+msgid "plugins.generic.thoth.link.usedByAnotherSubmission"
+msgstr "Esta obra já está vinculada a outra submissão nesta editora."
+
+msgid "plugins.generic.thoth.link.synchronizationFailed"
+msgstr "A obra foi vinculada, mas a sincronização dos metadados falhou. Use Atualizar metadados para tentar novamente."
