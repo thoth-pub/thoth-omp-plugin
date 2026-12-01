@@ -59,8 +59,8 @@ class PublicationPublishListener
             $registrationResult = ThothService::bookRegistration()->register(
                 $publication,
                 $thothImprintId,
-                static function (string $workId) use ($submission): void {
-                    Repo::submission()->edit($submission, ['thothWorkId' => $workId]);
+                static function (string $workId, $current): void {
+                    Repo::submission()->edit($current, ['thothWorkId' => $workId]);
                 }
             );
         } catch (Throwable $e) {
