@@ -196,7 +196,7 @@ class ThothBookServiceTest extends PKPTestCase
         }
 
         $this->assertSame([
-            'Error registering the book Research Methods: This DOI is already registered in Thoth.',
+            'A work with DOI "https://doi.org/10.12345/10101010" already exists.',
         ], $errors);
     }
 

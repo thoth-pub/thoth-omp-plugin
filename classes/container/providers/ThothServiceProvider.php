@@ -63,7 +63,11 @@ class ThothServiceProvider implements ContainerProvider
     {
         $container->singletonClass('notification', ThothNotification::class);
         $container->singletonClass('workLinkService', ThothWorkLinkService::class, [
-            'workRepository',
+            'bookRepository',
+            new ThothBookFactory(),
+            'metadataSource',
+            fn () => Repo::submission(),
+            fn () => DB::connection(),
         ]);
         $container->singletonClass('publicationEditListener', PublicationEditListener::class, [
             fn () => Repo::submission(),

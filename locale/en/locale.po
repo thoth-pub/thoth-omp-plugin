@@ -106,6 +106,9 @@ msgstr "The submission metadata can not be submitted to Thoth because of the fol
 msgid "plugins.generic.thoth.validation.isbn"
 msgstr "\"{$isbn}\" of \"{$formatName}\" publication format is not a valid ISBN-13."
 
+msgid "plugins.generic.thoth.validation.doiExists"
+msgstr "A work with DOI \"{$doi}\" already exists."
+
 msgid "plugins.generic.thoth.validation.landingPageExists"
 msgstr "A work with the landing page \"{$landingPage}\" already exists."
 
@@ -375,3 +378,21 @@ msgstr "The metadata could not be synchronized because more than one Thoth recor
 
 msgid "plugins.generic.thoth.register.forthcomingNotice"
 msgstr "Please note that these titles are being marked as \"Forthcoming\" in Thoth to enable the publisher to review the current metadata set in the Thoth backend. Titles still need to be set to \"Active\" in Thoth to be picked up by related workflows."
+
+msgid "plugins.generic.thoth.link"
+msgstr "Link"
+
+msgid "plugins.generic.thoth.link.confirm"
+msgstr "Would you like to link this existing book to the submission? On confirmation, the book’s metadata will be synchronized from OMP to Thoth. Metadata and chapters found only in Thoth may be removed."
+
+msgid "plugins.generic.thoth.link.denied"
+msgstr "The plugin credential does not have permission to edit works in this imprint."
+
+msgid "plugins.generic.thoth.link.changed"
+msgstr "The submission, work or imprint has changed. Reopen the registration form and check the details."
+
+msgid "plugins.generic.thoth.link.usedByAnotherSubmission"
+msgstr "This work is already linked to another submission in this press."
+
+msgid "plugins.generic.thoth.link.synchronizationFailed"
+msgstr "The work was linked, but metadata synchronization failed. Use Update Metadata to try again."

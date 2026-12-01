@@ -22,6 +22,15 @@ use APP\plugins\generic\thoth\classes\api\ThothEndpoint;
 use APP\plugins\generic\thoth\classes\api\ThothWriteAuthorization;
 use APP\plugins\generic\thoth\classes\exceptions\ThothChapterRegistrationException;
 use APP\plugins\generic\thoth\classes\exceptions\ThothRegistrationException;
+use APP\plugins\generic\thoth\classes\notification\ThothNotification;
+use APP\plugins\generic\thoth\classes\services\ThothMetadataSynchronizationService;
+use APP\plugins\generic\thoth\classes\services\ThothWorkLinkService;
+use APP\publication\Publication;
+use APP\submission\Submission;
+use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use Mockery;
 use PKP\core\PKPBaseController;
 use PKP\core\PKPRequest;
 use PKP\facades\Locale;
@@ -196,6 +205,108 @@ class ThothEndpointTest extends PKPTestCase
         self::assertInstanceOf(SubmissionAccessPolicy::class, $policies[0]);
     }
 
+    #[\PHPUnit\Framework\Attributes\DataProvider('linkSynchronizationOutcomes')]
+    public function testSynchronizesMetadataAfterLinking(
+        bool $newLink,
+        bool $syncFails,
+        bool $publicationChanged = false
+    ): void {
+        $workId = '4538470c-d887-47a4-b288-dbc21690a338';
+        $imprintId = '448fe919-9e84-4709-bf37-b9874e2bb4df';
+        $submission = new Submission();
+        $submission->setId(123);
+        $submission->setData('contextId', 5);
+        $publication = new Publication();
+        $publication->setId($publicationChanged ? 457 : 456);
+        $submission->setData('currentPublicationId', $publication->getId());
+        $submission->setData('publications', [$publication]);
+        $repository = $this->createMock(\APP\submission\Repository::class);
+        $repository->expects(self::exactly($newLink ? 2 : 1))->method('get')->with(123, 5)->willReturn($submission);
+        app()->instance(\APP\submission\Repository::class, $repository);
+        $press = new \APP\press\Press();
+        $press->setId(5);
+        $request = $this->createMock(\APP\core\Request::class);
+        $request->method('getContext')->willReturn($press);
+        \PKP\core\Registry::set('request', $request);
+
+        $input = \Illuminate\Http\Request::create('/123/publications/456/linkThothWork', 'PUT', [
+            'workId' => $workId,
+            'imprintId' => $imprintId,
+        ]);
+        $route = new \Illuminate\Routing\Route('PUT', '{submissionId}/publications/{publicationId}/linkThothWork', fn () => null);
+        $route->bind($input);
+        $input->setRouteResolver(fn () => $route);
+        $linkService = $this->createMock(ThothWorkLinkService::class);
+        $linkService->expects(self::once())->method('link')->with($submission, 456, $workId, $imprintId)
+            ->willReturnCallback(static function () use ($newLink, $submission, $workId): bool {
+                if ($newLink) {
+                    $submission->setData('thothWorkId', $workId);
+                }
+                return $newLink;
+            });
+        $syncService = $this->createMock(ThothMetadataSynchronizationService::class);
+        $sync = $syncService->expects($newLink && !$publicationChanged ? self::once() : self::never())->method('synchronize')
+            ->with($publication, $workId);
+        if ($syncFails) {
+            $sync->willThrowException(new \RuntimeException('Remote synchronization failed'));
+        } else {
+            $sync->willReturn([]);
+        }
+        $notification = $this->createMock(ThothNotification::class);
+        $notification->expects($newLink && !$syncFails && !$publicationChanged ? self::once() : self::never())
+            ->method('notifySuccess');
+        $unused = fn () => self::fail('An unrelated service was resolved.');
+        $endpoint = new ThothEndpoint(
+            $unused,
+            $unused,
+            fn () => $syncService,
+            fn () => $linkService,
+            $unused,
+            $unused,
+            $unused,
+            $notification
+        );
+
+        $database = Mockery::mock(DatabaseManager::class);
+        if ($newLink) {
+            $query = $this->createStub(Builder::class);
+            $query->method('where')->willReturnSelf();
+            $query->method('lockForUpdate')->willReturnSelf();
+            $database->shouldReceive('table')->once()->with('submissions')->andReturn($query);
+            $database->shouldReceive('transaction')->once()->andReturnUsing(fn ($callback) => $callback());
+        }
+        $originalDatabase = DB::getFacadeRoot();
+        $originalLocale = Locale::getFacadeRoot();
+        $locale = clone $originalLocale;
+        $locale->registerPath(__DIR__ . '/../../../locale');
+        $locale->setLocale('en');
+        Locale::swap($locale);
+        DB::swap($database);
+        try {
+            $response = $endpoint->linkWork($input);
+            $expected = ['status' => true];
+            if ($syncFails || $publicationChanged) {
+                $expected['warning'] = __('plugins.generic.thoth.link.synchronizationFailed');
+            }
+        } finally {
+            DB::swap($originalDatabase);
+            Locale::swap($originalLocale);
+        }
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame($expected, $response->getData(true));
+    }
+
+    public static function linkSynchronizationOutcomes(): array
+    {
+        return [
+            'initial link' => [true, false],
+            'linked but synchronization fails' => [true, true],
+            'linked but a new publication becomes current' => [true, false, true],
+            'already linked' => [false, false],
+        ];
+    }
+
     public function testReadRoutesRequireSubmissionAccessAndWriteRoutesRequirePublicationEditPermission(): void
     {
         $endpoint = $this->getMockBuilder(ThothEndpoint::class)
@@ -217,6 +328,7 @@ class ThothEndpointTest extends PKPTestCase
 
         self::assertSame([
             'thoth.register',
+            'thoth.linkWork',
             'thoth.workStatus',
             'thoth.unlinkWork',
             'thoth.synchronize',
@@ -233,6 +345,7 @@ class ThothEndpointTest extends PKPTestCase
                 "Route {$name} must require the core permission to edit the publication."
             );
         }
+        self::assertEquals(new ThothWriteAuthorization(true), $routes['thoth.linkWork']);
         self::assertEquals(new ThothWriteAuthorization(true), $routes['thoth.synchronize']);
     }
 }

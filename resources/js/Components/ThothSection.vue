@@ -83,6 +83,7 @@ const actionVisibility = computed(() =>
 		workNotFound: workNotFound.value,
 		fetchError: fetchError.value,
 		isPublished: isPublished.value,
+		isCurrentPublication: props.selectedPublicationId === props.submission.currentPublicationId,
 	}),
 );
 

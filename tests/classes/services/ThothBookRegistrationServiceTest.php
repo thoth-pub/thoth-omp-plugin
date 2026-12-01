@@ -44,6 +44,7 @@ use APP\publication\Publication;
 use APP\submission\Repository as SubmissionRepository;
 use APP\submission\Submission;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -81,6 +82,8 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
         $this->publication->setId(1);
         $this->publication->setData('locale', 'en');
         $this->submission = new Submission();
+        $this->submission->setId(1);
+        $this->submission->setData('contextId', 5);
         $this->steps = [];
     }
 
@@ -93,6 +96,34 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
         self::assertSame('work-id', $result->getWorkId());
         self::assertSame(['cover-warning'], $result->getWarnings());
         self::assertSame(['create', 'metadata', 'persist'], $this->steps);
+    }
+
+    public function testDoesNotCreateAnotherWorkAfterASubmissionHasBeenLinked(): void
+    {
+        $this->submission->setData('thothWorkId', 'linked-work');
+        $service = $this->createService('create');
+
+        try {
+            $service->register($this->publication, 'imprint', $this->submission);
+            self::fail('Registration must stop when a link is already present.');
+        } catch (RuntimeException $e) {
+            self::assertSame('The submission already has a Thoth link or no longer exists.', $e->getMessage());
+        }
+        self::assertSame([], $this->steps);
+    }
+
+    public function testCompensationPreservesAWorkLinkedAfterTheRollback(): void
+    {
+        $failure = new RuntimeException('Metadata could not be created');
+        $service = $this->createService('metadata', $failure, linkedSubmissionIds: [2]);
+
+        try {
+            $service->register($this->publication, 'imprint', $this->submission);
+            self::fail('Registration must report the original failure.');
+        } catch (RuntimeException $e) {
+            self::assertSame($failure, $e);
+        }
+        self::assertSame(['create', 'metadata'], $this->steps);
     }
 
     public function testForthcomingBookDoesNotNeedActivation(): void
@@ -338,7 +369,8 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
         ?\Closure $persist = null,
         ?Client $client = null,
         ?ThothWorkRelationService $workRelations = null,
-        ?\Closure $syncCover = null
+        ?\Closure $syncCover = null,
+        array $linkedSubmissionIds = []
     ): ThothBookRegistrationService {
         $recordStep = function (string $step) use ($failedStage, $failure): void {
             $this->steps[] = $step;
@@ -378,6 +410,8 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
             $frontcover->method('sync')->willReturnCallback($syncCover ?? static fn () => 'cover-warning');
         }
         $submissions = $this->createMock(SubmissionRepository::class);
+        $submissions->method('get')->with(1, 5)->willReturn($this->submission);
+        $submissions->method('getIdsBySetting')->willReturn(collect($linkedSubmissionIds));
         $submissions->method('edit')->willReturnCallback(function ($submission, $data) use ($recordStep, $persist) {
             self::assertSame($this->submission, $submission);
             self::assertSame(['thothWorkId' => 'work-id'], $data);
@@ -388,6 +422,10 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
         });
         if ($connection === null) {
             $connection = $this->createMock(ConnectionInterface::class);
+            $query = $this->createStub(Builder::class);
+            $query->method('where')->willReturnSelf();
+            $query->method('lockForUpdate')->willReturnSelf();
+            $connection->method('table')->willReturn($query);
             $connection->method('transaction')->willReturnCallback(fn ($callback) => $callback());
         }
 

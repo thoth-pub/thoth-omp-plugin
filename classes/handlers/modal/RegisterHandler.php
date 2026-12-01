@@ -25,6 +25,7 @@ use APP\plugins\generic\thoth\classes\facades\ThothService;
 use APP\plugins\generic\thoth\classes\notification\ThothErrorFormatter;
 use APP\template\TemplateManager;
 use Exception;
+use Illuminate\Support\Str;
 use PKP\core\JSONMessage;
 use PKP\core\PKPApplication;
 use PKP\core\PKPRequest;
@@ -32,6 +33,7 @@ use PKP\plugins\PluginRegistry;
 use PKP\security\authorization\PublicationAccessPolicy;
 use PKP\security\authorization\SubmissionAccessPolicy;
 use PKP\security\Role;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class RegisterHandler extends Handler
 {
@@ -101,6 +103,7 @@ class RegisterHandler extends Handler
         );
 
         $imprints = [];
+        $candidate = null;
         $workType = $this->submission->getData('workType');
         try {
             $errors = ThothService::book()->validate($this->publication);
@@ -113,7 +116,38 @@ class RegisterHandler extends Handler
             $errors = [ThothErrorFormatter::registrationMessage($e)];
         }
 
-        $registerForm = new RegisterForm($publicationApiUrl, $imprints, $workType, $errors);
+        if (
+            $errors && !$this->submission->getData('thothWorkId')
+            && $this->publication->getId() === $this->submission->getCurrentPublication()?->getId()
+        ) {
+            try {
+                $candidate = ThothService::workLink()->getCandidate($this->publication);
+            } catch (HttpException) {
+                // Link eligibility does not change the registration warning.
+            } catch (Exception $e) {
+                ThothErrorFormatter::log($e, ['action' => __METHOD__]);
+            }
+        }
+
+        if ($candidate !== null) {
+            $publicationApiUrl = $request->getDispatcher()->url(
+                $request,
+                PKPApplication::ROUTE_API,
+                $submissionContext->getPath(),
+                '_submissions/' . $this->submission->getId() . '/publications/'
+                    . $this->publication->getId() . '/linkThothWork'
+            );
+            $statusKey = $candidate['workStatus']
+                ? 'plugins.generic.thoth.workStatus.' . Str::camel(strtolower($candidate['workStatus']))
+                : 'common.noneProvided';
+            $templateMgr->assign('thothLinkCandidate', [
+                ...$candidate,
+                'statusLabel' => __($statusKey),
+                'url' => 'https://thoth.pub/books/' . rawurlencode($candidate['workId']),
+            ]);
+            $candidate['description'] = $templateMgr->fetch($plugin->getTemplateResource('thoth/linkWorkDetails.tpl'));
+        }
+        $registerForm = new RegisterForm($publicationApiUrl, $imprints, $workType, $errors, $candidate);
 
         $settingsData = [
             'components' => [

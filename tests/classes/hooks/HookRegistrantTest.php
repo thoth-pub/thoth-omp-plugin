@@ -45,7 +45,7 @@ class HookRegistrantTest extends PKPTestCase
         });
         $handler = $this->getMockBuilder(APIHandler::class)
             ->disableOriginalConstructor()->onlyMethods(['addRoute'])->getMock();
-        $handler->expects($this->exactly(6))->method('addRoute');
+        $handler->expects($this->exactly(7))->method('addRoute');
         $registrant = new HookRegistrant($this->createMock(GenericPlugin::class));
         $registrant->register();
 
