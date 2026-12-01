@@ -68,8 +68,13 @@ class OmpMetadataSource
             'license' => $license,
             'copyrightHolder' => $copyrightHolder,
             'coverUrl' => $coverUrl ?: $publication->getLocalizedCoverImageUrl($submission->getData('contextId')),
-            'fallbackDoi' => $publication->getData('doiObject') ? null : $this->getFormatDoi($publication),
+            'fallbackDoi' => $this->getFallbackBookDoi($publication),
         ];
+    }
+
+    public function getFallbackBookDoi(Publication $publication): ?string
+    {
+        return $publication->getData('doiObject') ? null : $this->getFormatDoi($publication);
     }
 
     public function getChapterContext(Chapter $chapter): array

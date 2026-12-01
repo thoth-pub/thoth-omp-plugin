@@ -5,6 +5,7 @@ export function getThothActionVisibility({
 	workNotFound,
 	fetchError,
 	isPublished,
+	isCurrentPublication,
 }) {
 	const canShowLinkedWorkActions =
 		hasWorkLink &&
@@ -17,7 +18,7 @@ export function getThothActionVisibility({
 		view: canShowLinkedWorkActions,
 		unlink:
 			hasWorkLink && statusRequestCompleted && workNotFound && !fetchError,
-		update: canShowLinkedWorkActions && !isPublished,
+		update: canShowLinkedWorkActions && (!isPublished || isCurrentPublication),
 		register: !hasWorkLink,
 	};
 }

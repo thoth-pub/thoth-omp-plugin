@@ -89,46 +89,56 @@ class ThothBookRegistrationService
         foreach (['thothBookId', 'thothUploadFrontcover', 'thothFrontcoverSha256', 'thothFrontcoverUrl'] as $field) {
             $previousPublicationData[$field] = $publication->getData($field);
         }
-        $thothBookId = $this->repository->add($thothBook);
+        $contextId = (int) $submission->getData('contextId');
+        $submissionId = $submission->getId();
+        $thothBookId = null;
         $createdChapterIds = [];
 
         try {
-            $publication->setData('thothBookId', $thothBookId);
-            $this->registerMetadata($publication, $thothBookId);
-
-            $this->contributionService->registerByPublication($publication);
-            $this->publicationService->registerByPublication($publication);
-            $this->languageService->registerByPublication($publication);
-            $this->subjectService->registerByPublication($publication);
-            $this->referenceService->registerByPublication($publication);
-            $this->workRelationService->registerByPublication(
+            $warning = $this->connection->transaction(function () use (
                 $publication,
+                $thothBook,
                 $thothImprintId,
-                static function (string $chapterId) use (&$createdChapterIds): void {
-                    $createdChapterIds[] = $chapterId;
+                $contextId,
+                $submissionId,
+                &$thothBookId,
+                &$createdChapterIds
+            ): ?string {
+                // Keep a new work out of the link flow until registration finishes.
+                $this->connection->table('presses')->where('press_id', $contextId)->lockForUpdate()->first();
+                $this->connection->table('submissions')->where('submission_id', $submissionId)->lockForUpdate()->first();
+                $current = $this->submissionRepository->get($submissionId, $contextId);
+                if (!$current || $current->getData('thothWorkId')) {
+                    throw new \RuntimeException('The submission already has a Thoth link or no longer exists.');
                 }
-            );
-            $warning = $this->connection->transaction(
-                function () use ($publication, $submission, $thothBookId): ?string {
-                    $warning = $this->frontcoverService->sync($publication, $thothBookId);
-                    $this->submissionRepository->edit($submission, ['thothWorkId' => $thothBookId]);
-                    return $warning;
-                }
-            );
+
+                $thothBookId = $this->repository->add($thothBook);
+                $publication->setData('thothBookId', $thothBookId);
+                $this->registerMetadata(
+                    $publication,
+                    $thothBookId,
+                    $thothImprintId,
+                    static function (string $chapterId) use (&$createdChapterIds): void {
+                        $createdChapterIds[] = $chapterId;
+                    }
+                );
+                $warning = $this->frontcoverService->sync($publication, $thothBookId);
+                $this->submissionRepository->edit($current, ['thothWorkId' => $thothBookId]);
+                return $warning;
+            });
         } catch (Throwable $e) {
             foreach ($previousPublicationData as $field => $value) {
                 $publication->setData($field, $value);
             }
-            $compensationFailures = [];
-            foreach ([...$createdChapterIds, $thothBookId] as $workId) {
+            if ($thothBookId !== null) {
                 try {
-                    $this->repository->delete($workId);
+                    $compensationFailures = $this->compensate($contextId, $thothBookId, $createdChapterIds);
                 } catch (Throwable $compensationFailure) {
-                    $compensationFailures[$workId] = $compensationFailure;
+                    $compensationFailures = [$thothBookId => $compensationFailure];
                 }
-            }
-            if ($compensationFailures) {
-                throw new ThothRegistrationException($thothBookId, $e, $compensationFailures);
+                if ($compensationFailures) {
+                    throw new ThothRegistrationException($thothBookId, $e, $compensationFailures);
+                }
             }
             throw $e;
         }
@@ -136,8 +146,32 @@ class ThothBookRegistrationService
         return new ThothBookRegistrationResult($thothBookId, $warning === null ? [] : [$warning]);
     }
 
-    private function registerMetadata($publication, string $thothBookId): void
+    private function compensate(int $contextId, string $workId, array $chapterIds): array
     {
+        return $this->connection->transaction(function () use ($contextId, $workId, $chapterIds): array {
+            $this->connection->table('presses')->where('press_id', $contextId)->lockForUpdate()->first();
+            if ($this->submissionRepository->getIdsBySetting('thothWorkId', $workId, $contextId)->isNotEmpty()) {
+                return [];
+            }
+
+            $failures = [];
+            foreach ([...$chapterIds, $workId] as $createdId) {
+                try {
+                    $this->repository->delete($createdId);
+                } catch (Throwable $e) {
+                    $failures[$createdId] = $e;
+                }
+            }
+            return $failures;
+        });
+    }
+
+    private function registerMetadata(
+        Publication $publication,
+        string $thothBookId,
+        string $thothImprintId,
+        callable $onChapterCreated
+    ): void {
         $this->titleService->registerByPublication(
             $publication,
             $thothBookId,
@@ -148,5 +182,11 @@ class ThothBookRegistrationService
             $thothBookId,
             $publication->getData('locale')
         );
+        $this->contributionService->registerByPublication($publication);
+        $this->publicationService->registerByPublication($publication);
+        $this->languageService->registerByPublication($publication);
+        $this->subjectService->registerByPublication($publication);
+        $this->referenceService->registerByPublication($publication);
+        $this->workRelationService->registerByPublication($publication, $thothImprintId, $onChapterCreated);
     }
 }

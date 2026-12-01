@@ -69,6 +69,6 @@ class ThothBookFactory
             $doiObject = new Doi();
             $doiObject->setDoi(str_replace('https://doi.org/', '', $fallbackDoi));
         }
-        return $doiObject?->getResolvingUrl();
+        return $doiObject ? rawurldecode($doiObject->getResolvingUrl()) : null;
     }
 }

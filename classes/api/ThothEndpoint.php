@@ -23,9 +23,12 @@ use APP\plugins\generic\thoth\classes\exceptions\MetadataSynchronizationExceptio
 use APP\plugins\generic\thoth\classes\exceptions\ThothChapterRegistrationException;
 use APP\plugins\generic\thoth\classes\notification\ThothErrorFormatter;
 use APP\plugins\generic\thoth\classes\notification\ThothNotification;
+use APP\submission\Submission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request as IlluminateRequest;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use PKP\core\PKPBaseController;
 use PKP\core\PKPRequest;
@@ -35,6 +38,7 @@ use PKP\plugins\interfaces\HasAuthorizationPolicy;
 use PKP\security\authorization\SubmissionAccessPolicy;
 use PKP\security\Role;
 use PKP\userGroup\UserGroup;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use ThothApi\Exception\QueryException;
 
 class ThothEndpoint implements HasAuthorizationPolicy
@@ -63,6 +67,18 @@ class ThothEndpoint implements HasAuthorizationPolicy
                 Role::ROLE_ID_MANAGER,
             ],
             new ThothWriteAuthorization(false)
+        );
+
+        $apiHandler->addRoute(
+            'PUT',
+            '{submissionId}/publications/{publicationId}/linkThothWork',
+            $this->linkWork(...),
+            'thoth.linkWork',
+            [
+                Role::ROLE_ID_SITE_ADMIN,
+                Role::ROLE_ID_MANAGER,
+            ],
+            new ThothWriteAuthorization(true)
         );
 
         $apiHandler->addRoute(
@@ -303,6 +319,50 @@ class ThothEndpoint implements HasAuthorizationPolicy
         }
     }
 
+    public function linkWork(IlluminateRequest $illuminateRequest): JsonResponse
+    {
+        $request = Application::get()->getRequest();
+        $context = $request->getContext();
+        if (!$context) {
+            return response()->json(['error' => __('api.submissions.403.contextRequired')], 403);
+        }
+        $submission = Repo::submission()->get((int) $illuminateRequest->route('submissionId'), $context->getId());
+        if (!$submission) {
+            return response()->json(['error' => __('api.404.resourceNotFound')], 404);
+        }
+
+        $workId = $illuminateRequest->input('workId');
+        $imprintId = $illuminateRequest->input('imprintId');
+        $publicationId = (int) $illuminateRequest->route('publicationId');
+        if (!Str::isUuid($workId) || !Str::isUuid($imprintId)) {
+            return response()->json(['error' => __('plugins.generic.thoth.link.changed')], 422);
+        }
+
+        try {
+            $linked = ($this->workLinkService)()->link($submission, $publicationId, $workId, $imprintId);
+        } catch (HttpException $e) {
+            return response()->json(['error' => __($e->getMessage())], $e->getStatusCode());
+        } catch (QueryException $e) {
+            ThothErrorFormatter::log($e, ['action' => __METHOD__]);
+            return response()->json(['error' => __('plugins.generic.thoth.connectionError')], 502);
+        }
+
+        if ($linked) {
+            try {
+                $warnings = $this->synchronizeLinkedMetadata($submission, $publicationId, $workId, currentOnly: true);
+            } catch (\Throwable $e) {
+                ThothErrorFormatter::log($e, ['action' => __METHOD__]);
+                return response()->json([
+                    'status' => true,
+                    'warning' => __('plugins.generic.thoth.link.synchronizationFailed'),
+                ]);
+            }
+            $this->handleNotification($request, $submission, true, false, null, $warnings);
+        }
+
+        return response()->json(['status' => true]);
+    }
+
     public function unlinkWork(IlluminateRequest $illuminateRequest): JsonResponse
     {
         $submissionId = (int) $illuminateRequest->route('submissionId');
@@ -339,9 +399,21 @@ class ThothEndpoint implements HasAuthorizationPolicy
             );
         }
 
-        Repo::submission()->edit($submission, ['thothWorkId' => null]);
-
-        return response()->json(['status' => true], Response::HTTP_OK);
+        return DB::transaction(function () use ($submission, $submissionId, $thothWorkId): JsonResponse {
+            DB::table('submissions')->where('submission_id', $submissionId)->lockForUpdate()->first();
+            $current = Repo::submission()->get($submissionId, (int) $submission->getData('contextId'));
+            if (!$current) {
+                return response()->json(['error' => __('api.404.resourceNotFound')], 404);
+            }
+            $currentWorkId = $current->getData('thothWorkId');
+            if ($currentWorkId && $currentWorkId !== $thothWorkId) {
+                return response()->json(['error' => __('plugins.generic.thoth.link.changed')], 409);
+            }
+            if ($currentWorkId) {
+                Repo::submission()->edit($current, ['thothWorkId' => null]);
+            }
+            return response()->json(['status' => true], Response::HTTP_OK);
+        });
     }
 
     public function synchronize(IlluminateRequest $illuminateRequest): JsonResponse
@@ -378,8 +450,10 @@ class ThothEndpoint implements HasAuthorizationPolicy
         }
 
         try {
-            $warning = ($this->synchronizationService)()->synchronize($publication, $thothWorkId);
+            $warning = $this->synchronizeLinkedMetadata($submission, $publication->getId(), $thothWorkId);
             $this->handleNotification($request, $submission, true, false, null, $warning);
+        } catch (HttpException $exception) {
+            return response()->json(['errorMessage' => __($exception->getMessage())], $exception->getStatusCode());
         } catch (MetadataSynchronizationException $exception) {
             return response()->json(
                 ['errorMessage' => __('plugins.generic.thoth.synchronize.ambiguousMetadata')],
@@ -394,6 +468,37 @@ class ThothEndpoint implements HasAuthorizationPolicy
         }
 
         return response()->json(['status' => true], Response::HTTP_OK);
+    }
+
+    private function synchronizeLinkedMetadata(
+        Submission $submission,
+        int $publicationId,
+        string $workId,
+        bool $currentOnly = false
+    ): array {
+        $result = DB::transaction(function () use ($submission, $publicationId, $workId, $currentOnly): array|\Throwable {
+            $submissionId = $submission->getId();
+            DB::table('submissions')->where('submission_id', $submissionId)->lockForUpdate()->first();
+            $current = Repo::submission()->get($submissionId, (int) $submission->getData('contextId'));
+            if (!$current || $current->getData('thothWorkId') !== $workId) {
+                throw new HttpException(409, 'plugins.generic.thoth.link.changed');
+            }
+            $publication = $currentOnly ? $current->getCurrentPublication()
+                : Repo::publication()->get($publicationId, $submissionId);
+            if (!$publication || $publication->getId() !== $publicationId) {
+                throw new HttpException(409, 'plugins.generic.thoth.link.changed');
+            }
+            try {
+                return ($this->synchronizationService)()->synchronize($publication, $workId);
+            } catch (\Throwable $e) {
+                // Preserve local changes for remote steps that already succeeded before the failure.
+                return $e;
+            }
+        });
+        if ($result instanceof \Throwable) {
+            throw $result;
+        }
+        return $result;
     }
 
     public function getFeatureVideoForm(IlluminateRequest $illuminateRequest): JsonResponse
