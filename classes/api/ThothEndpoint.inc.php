@@ -17,10 +17,13 @@
 use APP\core\Application;
 use APP\facades\Repo;
 use APP\i18n\AppLocale;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use PKP\db\DAORegistry;
 use PKP\security\authorization\AuthorizationPolicy;
 use PKP\security\authorization\StageRolePolicy;
 use PKP\security\Role;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use ThothApi\Exception\QueryException;
 
 import('plugins.generic.thoth.classes.facades.ThothService');
@@ -29,17 +32,18 @@ import('plugins.generic.thoth.classes.exceptions.MetadataSynchronizationExceptio
 import('plugins.generic.thoth.classes.exceptions.ThothRegistrationException');
 import('plugins.generic.thoth.classes.notification.ThothNotification');
 import('plugins.generic.thoth.classes.services.ThothMeCacheService');
-import('plugins.generic.thoth.classes.services.ThothWorkLinkService');
 
 require_once __DIR__ . '/../notification/ThothErrorFormatter.inc.php';
 
 class ThothEndpoint
 {
     /** @var string[] Routes that act on one submission and need the core SubmissionAccessPolicy */
-    public const SUBMISSION_ACCESS_ROUTES = ['getWorkStatus', 'unlinkWork', 'synchronize', 'uploadFeatureVideo'];
+    public const SUBMISSION_ACCESS_ROUTES = [
+        'getWorkStatus', 'unlinkWork', 'synchronize', 'uploadFeatureVideo', 'linkWork',
+    ];
 
     /** @var string[] Routes that edit one publication and need the core PublicationWritePolicy */
-    public const PUBLICATION_WRITE_ROUTES = ['synchronize'];
+    public const PUBLICATION_WRITE_ROUTES = ['synchronize', 'linkWork'];
 
     public function addEndpoints($hookName, $args)
     {
@@ -101,6 +105,12 @@ class ThothEndpoint
             'roles' => $roles,
         ];
 
+        $endpoints['PUT'][] = [
+            'pattern' => "{$rootPattern}/{submissionId:\d+}/publications/{publicationId:\d+}/linkThothWork",
+            'handler' => [$this, 'linkWork'],
+            'roles' => [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER],
+        ];
+
         $endpoints['POST'][] = [
             'pattern' => "{$rootPattern}/{submissionId:\d+}/featureVideo",
             'handler' => [$this, 'uploadFeatureVideo'],
@@ -120,7 +130,6 @@ class ThothEndpoint
     public function register($slimRequest, $response, $args)
     {
         $request = Application::get()->getRequest();
-        $handler = $request->getRouter()->getHandler();
         $submissionId = (int) $args['submissionId'];
         $submission = Repo::submission()->get($submissionId);
         $params = $slimRequest->getParsedBody();
@@ -178,8 +187,8 @@ class ThothEndpoint
             $registrationResult = ThothService::bookRegistration()->register(
                 $publication,
                 $thothImprintId,
-                static function (string $workId) use ($submission): void {
-                    Repo::submission()->edit($submission, ['thothWorkId' => $workId]);
+                static function (string $workId, $current): void {
+                    Repo::submission()->edit($current, ['thothWorkId' => $workId]);
                 }
             );
         } catch (Throwable $e) {
@@ -296,7 +305,7 @@ class ThothEndpoint
         }
 
         try {
-            $workStatus = (new ThothWorkLinkService(ThothRepo::work()))->getStatus($thothWorkId);
+            $workStatus = ThothService::workLink()->getStatus($thothWorkId);
             if ($workStatus === null) {
                 return $response->withStatus(404)->withJson([
                     'error' => __('plugins.generic.thoth.status.notFound'),
@@ -312,6 +321,53 @@ class ThothEndpoint
                 'errorMessage' => ThothErrorFormatter::message(__('plugins.generic.thoth.connectionError'), $exception),
             ]);
         }
+    }
+
+    public function linkWork($slimRequest, $response, $args)
+    {
+        $request = Application::get()->getRequest();
+        $context = $request->getContext();
+        if (!$context) {
+            return $response->withStatus(403)->withJsonError('api.submissions.403.contextRequired');
+        }
+
+        $submission = Repo::submission()->get((int) $args['submissionId'], (int) $context->getId());
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $params = $slimRequest->getParsedBody();
+        $workId = $params['workId'] ?? null;
+        $imprintId = $params['imprintId'] ?? null;
+        $publicationId = (int) $args['publicationId'];
+        if (!Str::isUuid($workId) || !Str::isUuid($imprintId)) {
+            return $response->withStatus(422)->withJsonError('plugins.generic.thoth.link.changed');
+        }
+
+        try {
+            $linked = ThothService::workLink()->link($submission, $publicationId, $workId, $imprintId);
+        } catch (HttpException $e) {
+            return $response->withStatus($e->getStatusCode())->withJsonError($e->getMessage());
+        } catch (QueryException $e) {
+            ThothErrorFormatter::log($e, ['action' => __METHOD__]);
+            return $response->withStatus(502)->withJsonError('plugins.generic.thoth.connectionError');
+        }
+
+        if ($linked) {
+            try {
+                $warning = $this->synchronizeLinkedMetadata($submission, $publicationId, $workId, true);
+            } catch (Throwable $e) {
+                ThothErrorFormatter::log($e, ['action' => __METHOD__]);
+                return $response->withJson([
+                    'status' => true,
+                    'warning' => __('plugins.generic.thoth.link.synchronizationFailed'),
+                ], 200);
+            }
+
+            $this->handleNotification($request, $submission, true, false, null, $warning);
+        }
+
+        return $response->withJson(['status' => true], 200);
     }
 
     public function unlinkWork($slimRequest, $response, $args)
@@ -333,7 +389,7 @@ class ThothEndpoint
         }
 
         try {
-            $workStatus = (new ThothWorkLinkService(ThothRepo::work()))->getStatus($thothWorkId);
+            $workStatus = ThothService::workLink()->getStatus($thothWorkId);
             if ($workStatus !== null) {
                 return $response->withStatus(409)->withJsonError('plugins.generic.thoth.unlink.existingWork');
             }
@@ -345,9 +401,24 @@ class ThothEndpoint
             ]);
         }
 
-        Repo::submission()->edit($submission, ['thothWorkId' => null]);
+        return DB::connection()->transaction(function () use ($submission, $thothWorkId, $response) {
+            $submissionId = (int) $submission->getId();
+            $contextId = (int) $submission->getData('contextId');
+            DB::connection()->table('submissions')->where('submission_id', $submissionId)->lockForUpdate()->first();
+            $current = Repo::submission()->get($submissionId, $contextId);
+            if (!$current || (int) $current->getData('contextId') !== $contextId) {
+                return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+            }
+            $currentWorkId = $current->getData('thothWorkId');
+            if ($currentWorkId && $currentWorkId !== $thothWorkId) {
+                return $response->withStatus(409)->withJsonError('plugins.generic.thoth.link.changed');
+            }
+            if ($currentWorkId) {
+                Repo::submission()->edit($current, ['thothWorkId' => null]);
+            }
 
-        return $response->withJson(['status' => true], 200);
+            return $response->withJson(['status' => true], 200);
+        });
     }
 
     public function synchronize($slimRequest, $response, $args)
@@ -375,8 +446,10 @@ class ThothEndpoint
         }
 
         try {
-            $warning = ThothService::metadataSynchronization()->synchronize($publication, $thothWorkId);
+            $warning = $this->synchronizeLinkedMetadata($submission, (int) $publication->getId(), $thothWorkId);
             $this->handleNotification($request, $submission, true, false, null, $warning);
+        } catch (HttpException $exception) {
+            return $response->withStatus($exception->getStatusCode())->withJsonError($exception->getMessage());
         } catch (MetadataSynchronizationException $exception) {
             return $response->withStatus(409)->withJsonError(
                 'plugins.generic.thoth.synchronize.ambiguousMetadata'
@@ -390,6 +463,51 @@ class ThothEndpoint
         }
 
         return $response->withJson(['status' => true], 200);
+    }
+
+    private function synchronizeLinkedMetadata(
+        $submission,
+        int $publicationId,
+        string $workId,
+        bool $currentOnly = false
+    ) {
+        $result = DB::connection()->transaction(function () use (
+            $submission,
+            $publicationId,
+            $workId,
+            $currentOnly
+        ) {
+            $submissionId = (int) $submission->getId();
+            $contextId = (int) $submission->getData('contextId');
+            DB::connection()->table('submissions')->where('submission_id', $submissionId)->lockForUpdate()->first();
+            $current = Repo::submission()->get($submissionId, $contextId);
+            if (
+                !$current || (int) $current->getData('contextId') !== $contextId
+                || $current->getData('thothWorkId') !== $workId
+            ) {
+                throw new HttpException(409, 'plugins.generic.thoth.link.changed');
+            }
+            $publication = $currentOnly ? $current->getCurrentPublication() : Repo::publication()->get($publicationId);
+            if (
+                !$publication || (int) $publication->getId() !== $publicationId
+                || (int) $publication->getData('submissionId') !== $submissionId
+            ) {
+                throw new HttpException(409, 'plugins.generic.thoth.link.changed');
+            }
+
+            try {
+                return ThothService::metadataSynchronization()->synchronize($publication, $workId);
+            } catch (Throwable $e) {
+                // Keep local changes for metadata steps that already succeeded in Thoth.
+                return $e;
+            }
+        });
+
+        if ($result instanceof Throwable) {
+            throw $result;
+        }
+
+        return $result;
     }
 
     /**

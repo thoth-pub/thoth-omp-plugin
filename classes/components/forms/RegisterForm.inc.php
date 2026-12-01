@@ -32,23 +32,14 @@ class RegisterForm extends FormComponent
 
     public $method = 'PUT';
 
-    public function __construct($action, $imprints, $workType, $errors)
+    private $linkTarget = [];
+
+    public function __construct($action, $imprints, $workType, $errors, ?array $candidate = null)
     {
         $this->action = $action;
 
-        if (!empty($errors)) {
-            $this->addPage([
-                'id' => 'default',
-            ])->addGroup([
-                'id' => 'default',
-                'pageId' => 'default',
-            ]);
-
-            $this->addField(new \PKP\components\forms\FieldHTML('registerNotice', [
-                'description' => ThothValidationMessageFormatter::formatWarning($errors),
-                'groupId' => 'default',
-            ]));
-
+        if ($errors || $candidate !== null) {
+            $this->addValidationResult($errors, $candidate);
             return;
         }
 
@@ -110,15 +101,33 @@ class RegisterForm extends FormComponent
         ]));
     }
 
-    public function getOptions($list)
+    public function getConfig()
     {
-        $options = [];
-        foreach ($list as $value => $label) {
-            $options[] = [
-                'value' => $value,
-                'label' => $label,
-            ];
+        return parent::getConfig() + ['linkTarget' => $this->linkTarget];
+    }
+
+    private function addValidationResult(array $errors, ?array $candidate): void
+    {
+        $page = ['id' => 'default'];
+        if ($candidate !== null) {
+            $page['submitButton'] = ['label' => __('plugins.generic.thoth.link')];
         }
-        return $options;
+        $this->addPage($page)->addGroup(['id' => 'default', 'pageId' => 'default']);
+
+        if ($errors) {
+            $this->addField(new FieldHTML('registerNotice', [
+                'description' => ThothValidationMessageFormatter::formatWarning($errors),
+                'groupId' => 'default',
+            ]));
+        }
+        if ($candidate === null) {
+            return;
+        }
+
+        $this->addField(new FieldHTML('linkDetails', [
+            'description' => $candidate['description'],
+            'groupId' => 'default',
+        ]));
+        $this->linkTarget = ['workId' => $candidate['workId'], 'imprintId' => $candidate['imprintId']];
     }
 }

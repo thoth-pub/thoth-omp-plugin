@@ -14,17 +14,26 @@
  * @brief Check whether a locally linked Work still exists in Thoth
  */
 
+use APP\facades\Repo;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use ThothApi\Exception\QueryException;
+use ThothApi\GraphQL\Enums\WorkType;
+
+import('plugins.generic.thoth.classes.factories.ThothBookFactory');
+import('plugins.generic.thoth.classes.repositories.ThothBookRepository');
 
 class ThothWorkLinkService
 {
     private const WORK_NOT_FOUND_MESSAGE = 'No record was found for the given ID';
 
     private $repository;
+    private $factory;
 
-    public function __construct($repository)
+    public function __construct(ThothBookRepository $repository, ThothBookFactory $factory)
     {
         $this->repository = $repository;
+        $this->factory = $factory;
     }
 
     public function getStatus(string $thothWorkId): ?string
@@ -41,5 +50,88 @@ class ThothWorkLinkService
 
             throw $exception;
         }
+    }
+
+    public function getCandidate($publication): ?array
+    {
+        $doi = $this->factory->getDoi($publication);
+        if (!$doi) {
+            return null;
+        }
+
+        $work = $this->repository->getByDoi($doi, [
+            'workId', 'doi', 'title', 'workType', 'workStatus',
+            'imprint' => ['imprintId', 'imprintName', 'publisherId'],
+            'publications' => ['isbn'],
+        ]);
+        if (!$work || $work->getWorkType() === WorkType::JOURNAL_ISSUE || strcasecmp($doi, (string) $work->getDoi()) !== 0) {
+            return null;
+        }
+
+        $imprint = $work->getImprint();
+        $publisherId = $imprint ? $imprint->getPublisherId() : null;
+        if (!$publisherId || !$imprint->getImprintId() || !$this->repository->canEditPublisherWorks($publisherId)) {
+            throw new HttpException(403, 'plugins.generic.thoth.link.denied');
+        }
+
+        $isbns = [];
+        foreach ($work->getPublications() ?? [] as $format) {
+            if ($isbn = $format->getIsbn()) {
+                $isbns[] = $isbn;
+            }
+        }
+
+        return [
+            'workId' => $work->getWorkId(),
+            'title' => $work->getTitle(),
+            'workStatus' => $work->getWorkStatus(),
+            'doi' => $work->getDoi(),
+            'imprintId' => $imprint->getImprintId(),
+            'imprintName' => $imprint->getImprintName(),
+            'isbns' => array_values(array_unique($isbns)),
+        ];
+    }
+
+    /** Returns true when this call creates the link. */
+    public function link($submission, int $publicationId, string $workId, string $imprintId): bool
+    {
+        return DB::connection()->transaction(function () use (
+            $submission,
+            $publicationId,
+            $workId,
+            $imprintId
+        ): bool {
+            $contextId = (int) $submission->getData('contextId');
+            $submissionId = $submission->getId();
+            // New registration takes the same press lock before creating a work.
+            DB::connection()->table('presses')->where('press_id', $contextId)->lockForUpdate()->first();
+            DB::connection()->table('submissions')->where('submission_id', $submissionId)->lockForUpdate()->first();
+            $current = Repo::submission()->get($submissionId, $contextId);
+            $publication = $current && (int) $current->getData('contextId') === $contextId
+                ? $current->getCurrentPublication()
+                : null;
+            if (!$publication || (int) $publication->getId() !== $publicationId) {
+                throw new HttpException(409, 'plugins.generic.thoth.link.changed');
+            }
+
+            $linkedWorkId = $current->getData('thothWorkId');
+            if ($linkedWorkId === $workId) {
+                return false;
+            }
+            if ($linkedWorkId) {
+                throw new HttpException(409, 'plugins.generic.thoth.link.changed');
+            }
+
+            $candidate = $this->getCandidate($publication);
+            if ($candidate === null || $candidate['workId'] !== $workId || $candidate['imprintId'] !== $imprintId) {
+                throw new HttpException(409, 'plugins.generic.thoth.link.changed');
+            }
+            if (Repo::submission()->getIdsBySetting('thothWorkId', $workId, $contextId)->isNotEmpty()) {
+                throw new HttpException(409, 'plugins.generic.thoth.link.usedByAnotherSubmission');
+            }
+
+            Repo::submission()->edit($current, ['thothWorkId' => $workId]);
+            return true;
+        });
     }
 }

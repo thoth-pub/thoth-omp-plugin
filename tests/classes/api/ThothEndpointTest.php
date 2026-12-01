@@ -60,14 +60,23 @@ class ThothEndpointTest extends PKPTestCase
                 self::assertStringStartsWith('/{contextPath}/api/{version}/submissions/', $definition['pattern']);
             }
         }
+        $linkRoute = array_values(array_filter(
+            $endpoints['PUT'],
+            static function ($route): bool {
+                return $route['handler'][1] === 'linkWork';
+            }
+        ));
+        self::assertCount(1, $linkRoute);
+        self::assertSame([Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER], $linkRoute[0]['roles']);
+        self::assertStringEndsWith('/linkThothWork', $linkRoute[0]['pattern']);
         sort($routeNames);
-        self::assertSame(['getWorkStatus', 'synchronize', 'unlinkWork', 'uploadFeatureVideo'], $routeNames);
+        self::assertSame(['getWorkStatus', 'linkWork', 'synchronize', 'unlinkWork', 'uploadFeatureVideo'], $routeNames);
         foreach ($routeNames as $routeName) {
             self::assertContains($routeName, $handler->requiresSubmissionAccess);
         }
         self::assertContains('editPublication', $handler->requiresPublicationWriteAccess);
         self::assertSame(
-            ['synchronize'],
+            ['linkWork', 'synchronize'],
             array_values(array_intersect($routeNames, $handler->requiresPublicationWriteAccess))
         );
     }

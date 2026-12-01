@@ -11,32 +11,66 @@
  *}
 
 {assign var="uuid" value=""|uniqid|escape}
+<p id="register-error-{$uuid}" class="pkpFormField__error" role="alert" hidden></p>
 <div id="register-{$uuid}" class="pkpWorkflow__thothRegisterModal">
   <thoth-register-form v-bind="components.register" @set="set" />
-	<script type="text/javascript">
-		{literal}
-		if (!pkp.Vue.component('ThothRegisterForm')) {
-			const form = pkp.controllers.Container.components.PkpForm;
-			pkp.Vue.component('ThothRegisterForm', {
-				extends: form,
-				computed: {
-					submitValues() {
-						return {...form.computed.submitValues.call(this), disableErrorNotification: 1};
-					},
-				},
-				methods: {
-					error(response) {
-						const errors = response.responseJSON && response.responseJSON.errors;
-						if (Array.isArray(errors) && errors.length) {
-							pkp.eventBus.$emit('notify', errors.join('\n'), 'warning');
-							return;
-						}
-						form.methods.error.call(this, response);
-					},
-				},
-			});
-		}
-		{/literal}
-		pkp.registry.init('register-{$uuid}', 'Container', {$registerData|json_encode});
-	</script>
+  <script type="text/javascript">
+    (() => {
+      const config = {$registerData|json_encode};
+      const containerId = 'register-{$uuid}';
+      config.components.register.linkErrorId = 'register-error-{$uuid}';
+      {literal}
+      if (!pkp.Vue.component('ThothRegisterForm')) {
+        const form = pkp.controllers.Container.components.PkpForm;
+        pkp.Vue.component('ThothRegisterForm', {
+          extends: form,
+          props: {
+            linkTarget: {type: [Array, Object], required: true},
+            linkErrorId: {type: String, required: true},
+          },
+          computed: {
+            submitValues() {
+              return {
+                ...form.computed.submitValues.call(this),
+                ...this.linkTarget,
+                disableErrorNotification: 1,
+              };
+            },
+          },
+          methods: {
+            submit() {
+              if (this.linkTarget.workId) {
+                document.getElementById(this.linkErrorId).hidden = true;
+              }
+              return form.methods.submit.apply(this, arguments);
+            },
+            success(data) {
+              if (this.linkTarget.workId && data.warning) {
+                pkp.eventBus.$emit('notify', data.warning, 'warning');
+              }
+              return form.methods.success.apply(this, arguments);
+            },
+            error(response) {
+              if (this.linkTarget.workId) {
+                const message = document.getElementById(this.linkErrorId);
+                if (message) {
+                  message.textContent = (response.responseJSON || {}).errorMessage || this.__('common.unknownError');
+                  message.hidden = false;
+                }
+                return;
+              }
+              const errors = response.responseJSON && response.responseJSON.errors;
+              if (Array.isArray(errors) && errors.length) {
+                pkp.eventBus.$emit('notify', errors.join('\n'), 'warning');
+                return;
+              }
+              form.methods.error.call(this, response);
+            },
+          },
+        });
+      }
+      pkp.registry.init(containerId, 'Container', config);
+      {/literal}
+    })();
+  </script>
 </div>
