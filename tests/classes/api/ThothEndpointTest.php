@@ -19,6 +19,7 @@ namespace APP\plugins\generic\thoth\tests\classes\api;
 require_once(__DIR__ . '/../../../vendor/autoload.php');
 
 use APP\plugins\generic\thoth\classes\api\ThothEndpoint;
+use APP\plugins\generic\thoth\classes\api\ThothRegistrationAuthorization;
 use APP\plugins\generic\thoth\classes\api\ThothWriteAuthorization;
 use APP\plugins\generic\thoth\classes\exceptions\ThothChapterRegistrationException;
 use APP\plugins\generic\thoth\classes\exceptions\ThothRegistrationException;
@@ -37,6 +38,7 @@ use PKP\facades\Locale;
 use PKP\handler\APIHandler;
 use PKP\plugins\interfaces\HasAuthorizationPolicy;
 use PKP\security\authorization\SubmissionAccessPolicy;
+use PKP\security\Role;
 use PKP\tests\PKPTestCase;
 use ThothApi\Exception\QueryException;
 
@@ -312,11 +314,15 @@ class ThothEndpointTest extends PKPTestCase
         $endpoint = $this->getMockBuilder(ThothEndpoint::class)
             ->disableOriginalConstructor()->onlyMethods([])->getMock();
         $routes = [];
+        $registrationRoles = [];
         $handler = $this->getMockBuilder(APIHandler::class)
             ->disableOriginalConstructor()->onlyMethods(['addRoute'])->getMock();
         $handler->method('addRoute')->willReturnCallback(
-            function (...$arguments) use (&$routes) {
+            function (...$arguments) use (&$routes, &$registrationRoles) {
                 $routes[$arguments[3]] = $arguments[5] ?? null;
+                if ($arguments[3] === 'thoth.register') {
+                    $registrationRoles = $arguments[4];
+                }
             }
         );
 
@@ -338,7 +344,11 @@ class ThothEndpointTest extends PKPTestCase
         foreach (['thoth.workStatus', 'thoth.featureVideo.form'] as $name) {
             self::assertSame($endpoint, $routes[$name], "Route {$name} must apply the submission access policy.");
         }
-        foreach (['thoth.register', 'thoth.unlinkWork', 'thoth.featureVideo.upload'] as $name) {
+        self::assertSame([
+            Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT,
+        ], $registrationRoles);
+        self::assertInstanceOf(ThothRegistrationAuthorization::class, $routes['thoth.register']);
+        foreach (['thoth.unlinkWork', 'thoth.featureVideo.upload'] as $name) {
             self::assertEquals(
                 new ThothWriteAuthorization(false),
                 $routes[$name],

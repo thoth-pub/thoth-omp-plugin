@@ -85,9 +85,6 @@ msgstr "The Work can not be unlinked because it still exists in Thoth."
 msgid "plugins.generic.thoth.register"
 msgstr "Register"
 
-msgid "plugins.generic.thoth.register.label"
-msgstr "Thoth registration"
-
 msgid "plugins.generic.thoth.register.warning"
 msgstr "The submission metadata can not be submitted to Thoth because of the following errors:"
 

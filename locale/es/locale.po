@@ -85,9 +85,6 @@ msgstr "La obra no se puede desvincular porque todavía existe en Thoth."
 msgid "plugins.generic.thoth.register"
 msgstr "Registrar"
 
-msgid "plugins.generic.thoth.register.label"
-msgstr "Registro en Thoth"
-
 msgid "plugins.generic.thoth.register.warning"
 msgstr "Los metadatos de envio no pueden ser enviados a Thoth debido a los siguientes errores:"
 

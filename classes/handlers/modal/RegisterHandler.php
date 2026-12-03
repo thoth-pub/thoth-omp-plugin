@@ -20,6 +20,7 @@ namespace APP\plugins\generic\thoth\classes\handlers\modal;
 
 use APP\core\Application;
 use APP\handler\Handler;
+use APP\plugins\generic\thoth\classes\api\ThothRegistrationAuthorization;
 use APP\plugins\generic\thoth\classes\components\forms\RegisterForm;
 use APP\plugins\generic\thoth\classes\facades\ThothService;
 use APP\plugins\generic\thoth\classes\notification\ThothErrorFormatter;
@@ -31,8 +32,6 @@ use PKP\core\PKPApplication;
 use PKP\core\PKPRequest;
 use PKP\plugins\PluginRegistry;
 use PKP\security\authorization\PublicationAccessPolicy;
-use PKP\security\authorization\SubmissionAccessPolicy;
-use PKP\security\Role;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class RegisterHandler extends Handler
@@ -44,10 +43,7 @@ class RegisterHandler extends Handler
     public function __construct()
     {
         parent::__construct();
-        $this->addRoleAssignment(
-            [Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_MANAGER, Role::ROLE_ID_ASSISTANT],
-            ['register']
-        );
+        $this->addRoleAssignment(ThothRegistrationAuthorization::ROLES, ['register']);
     }
 
     /**
@@ -68,8 +64,8 @@ class RegisterHandler extends Handler
      */
     public function authorize($request, &$args, $roleAssignments)
     {
-        $this->addPolicy(new SubmissionAccessPolicy($request, $args, $roleAssignments));
         $this->addPolicy(new PublicationAccessPolicy($request, $args, $roleAssignments));
+        $this->addPolicy(ThothRegistrationAuthorization::stagePolicy($request));
         return parent::authorize($request, $args, $roleAssignments);
     }
 
@@ -118,6 +114,10 @@ class RegisterHandler extends Handler
 
         if (
             $errors && !$this->submission->getData('thothWorkId')
+            && array_intersect(
+                ThothRegistrationAuthorization::MANAGER_ROLES,
+                (array) $this->getAuthorizedContextObject(Application::ASSOC_TYPE_USER_ROLES)
+            )
             && $this->publication->getId() === $this->submission->getCurrentPublication()?->getId()
         ) {
             try {

@@ -85,9 +85,6 @@ msgstr "L'opera non può essere scollegata perché esiste ancora in Thoth."
 msgid "plugins.generic.thoth.register"
 msgstr "Registra"
 
-msgid "plugins.generic.thoth.register.label"
-msgstr "Registrazione in Thoth"
-
 msgid "plugins.generic.thoth.register.warning"
 msgstr "I metadati della proposta non possono essere inviati a Thoth a causa dei seguenti errori:"
 

@@ -62,11 +62,8 @@ class ThothEndpoint implements HasAuthorizationPolicy
             '{submissionId}/register',
             $this->register(...),
             'thoth.register',
-            [
-                Role::ROLE_ID_SITE_ADMIN,
-                Role::ROLE_ID_MANAGER,
-            ],
-            new ThothWriteAuthorization(false)
+            ThothRegistrationAuthorization::ROLES,
+            new ThothRegistrationAuthorization()
         );
 
         $apiHandler->addRoute(

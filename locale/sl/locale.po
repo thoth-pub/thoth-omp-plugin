@@ -96,9 +96,6 @@ msgstr "Povezave z delom ni mogoče prekiniti, ker delo še vedno obstaja v Thot
 msgid "plugins.generic.thoth.register"
 msgstr "Registriraj"
 
-msgid "plugins.generic.thoth.register.label"
-msgstr "Registracija v Thothu"
-
 msgid "plugins.generic.thoth.register.warning"
 msgstr "Metapodatkov prispevka ni mogoče poslati v Thoth zaradi naslednjih napak:"
 

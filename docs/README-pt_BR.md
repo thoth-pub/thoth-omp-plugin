@@ -50,15 +50,7 @@ Após habilitar o plugin, vá nas configurações do plugin e preencha:
 
 ### Registro de Monografias
 
-#### Monografias Não Publicadas
-
-Registre os metadados no Thoth durante o processo de publicação, selecionando a opção para registrar metadados no modal de publicação e escolhendo um selo.
-
-<img src="/docs/images/register_field.png" alt="Modal de publicação com opção de registro no Thoth" width="700">
-
-#### Monografias Publicadas
-
-Registre os metadados para monografias já publicadas usando o botão 'Registrar' ao lado do status de publicação.
+Na aba **Publicação**, use **Registrar** ao lado do status da Thoth para enviar os metadados antes ou depois de publicar no OMP.
 
 <img src="/docs/images/register_button.png" alt="Botão de registro no fluxo de trabalho de publicação" width="700">
 <img src="/docs/images/register_modal.png" alt="Modal de registro com seleção de selo" width="700">
