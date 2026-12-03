@@ -8,23 +8,31 @@ name: Create release and tar.gz package for it
 jobs:
   create-release:
     name: Create release and package
+    permissions:
+      contents: write
     env:
       PLUGIN_NAME: thoth
+      OMP_SERIES: '3.5'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v2
         with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
           submodules: recursive
       - name: Check version.xml
         run: |
+          event_commit=$(git rev-parse --verify "${GITHUB_SHA}^{commit}")
+          if [[ "$(git rev-parse HEAD)" != "$event_commit" ]]; then
+            echo "The tag no longer points to the commit that triggered this workflow." >&2
+            exit 1
+          fi
           sudo apt install xmlstarlet
           application=$(xmlstarlet sel -t -v 'version/application' version.xml)
-          if [ $application != $PLUGIN_NAME ]; then exit 1; fi
+          if [[ "$application" != "$PLUGIN_NAME" ]]; then exit 1; fi
           release=$(xmlstarlet sel -t -v 'version/release' version.xml)
-          tag=${{ github.ref }}
-          tag=${tag/refs\/tags\/v}
-          if [[ $release != $tag* ]]; then exit 1; fi
+          if [[ "$release" != "${GITHUB_REF_NAME#v}" ]]; then exit 1; fi
           date_version=$(xmlstarlet sel -t -v 'version/date' version.xml)
           current_date=$(date +'%Y-%m-%d')
           if [ $date_version != $current_date ]; then exit 1; fi
@@ -34,27 +42,27 @@ jobs:
           mkdir $PLUGIN_NAME
           shopt -s extglob
           cp -r !($PLUGIN_NAME|.git*|.|..|tests|cypress|resources|CLAUDE.md|package.json|package-lock.json|vite.config.js|i18nExtractKeys.vite.js) $PLUGIN_NAME
+          install -D -m 644 resources/thema-v1.6-codes.json "$PLUGIN_NAME/resources/thema-v1.6-codes.json"
           wget -O composer.phar https://getcomposer.org/composer-stable.phar
           php composer.phar install -d ${PLUGIN_NAME}
-          tar -zcvf $PLUGIN_NAME.tar.gz $PLUGIN_NAME
+          tar -zcvf "${PLUGIN_NAME}-omp-${OMP_SERIES}.tar.gz" "$PLUGIN_NAME"
         shell: bash
       - name: Create the release
-        id: create_release
-        uses: actions/create-release@v1
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: ${{ github.ref }}
-          release_name: Release ${{ github.ref }}
-          draft: false
-          prerelease: false
-      - name: Upload the package as release asset
-        id: upload-release-asset
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./${{ env.PLUGIN_NAME }}.tar.gz
-          asset_name: ${{ env.PLUGIN_NAME }}.tar.gz
-          asset_content_type: application/x-compressed-tar
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          upgrade_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#upgrading"
+          notes="See [Upgrading]($upgrade_url) for instructions on updating an installed plugin."
+
+          # Put user-visible changes in the annotated tag body, after its subject.
+          tag_ref="refs/tags/$GITHUB_REF_NAME"
+          if [[ "$(git cat-file -t "$tag_ref")" == "tag" ]]; then
+            changes=$(git for-each-ref --format='%(contents:body)' "$tag_ref")
+            if [[ -n "$changes" ]]; then
+              notes=$(printf '%s\n\n## Changes in behaviour\n\n%s' "$notes" "$changes")
+            fi
+          fi
+
+          gh release create "$GITHUB_REF_NAME" "${PLUGIN_NAME}-omp-${OMP_SERIES}.tar.gz" \
+            --verify-tag --title "$GITHUB_REF_NAME - OMP $OMP_SERIES" --notes "$notes"

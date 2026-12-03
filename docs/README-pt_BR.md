@@ -19,11 +19,22 @@ Este plugin é compatível com as seguintes aplicações PKP:
 ## Instalação
 
 1. Na [página de lançamentos](https://github.com/thoth-pub/thoth-omp-plugin/releases), baixe o pacote de instalação
-   (`thoth.tar.gz`) compatível com sua versão do OMP.
+   para a versão do OMP indicada no título do lançamento. O nome do arquivo é `thoth-omp-3.x.tar.gz`
+   (em que `3.x` corresponde à série do OMP) ou `thoth.tar.gz`.
 
-2. Acesse a área de administração do seu site OMP através do Dashboard. Navegue até `Configurações` > `Site` > `Plugins` > `Enviar um novo plugin` e selecione o arquivo `thoth.tar.gz`.
+2. Acesse a área de administração do seu site OMP através do Dashboard. Navegue até `Configurações` > `Site` > `Plugins` > `Enviar um novo plugin` e selecione o arquivo baixado.
 
 3. Clique em 'Salvar' para instalar o plugin.
+
+## Atualização
+
+1. Como administrador do site, baixe o pacote para sua versão do OMP conforme as instruções acima.
+2. Acesse **Configurações → Site → Plugins → Plugins instalados**. Abra as ações do plugin Thoth e selecione
+   **Atualizar**. Na janela **Atualizar plugin**, envie o pacote e salve.
+3. Confira a versão na confirmação da atualização e verifique se as configurações do Thoth foram preservadas.
+
+Se você estiver atualizando de uma versão `0.x`, as séries mais recentes registram novos livros no Thoth como
+**Forthcoming**.
 
 ## Uso
 
