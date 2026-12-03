@@ -22,6 +22,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 import('classes.handler.Handler');
 
+import('plugins.generic.thoth.classes.api.ThothRegistrationPolicy');
 import('plugins.generic.thoth.classes.facades.ThothService');
 import('plugins.generic.thoth.classes.facades.ThothRepo');
 import('plugins.generic.thoth.classes.services.ThothMeCacheService');
@@ -37,10 +38,7 @@ class RegisterHandler extends Handler
     public function __construct()
     {
         parent::__construct();
-        $this->addRoleAssignment(
-            [ROLE_ID_SUB_EDITOR, ROLE_ID_MANAGER, ROLE_ID_ASSISTANT],
-            ['register']
-        );
+        $this->addRoleAssignment(ThothRegistrationPolicy::ROLES, ['register']);
     }
 
     public function initialize($request)
@@ -53,10 +51,9 @@ class RegisterHandler extends Handler
 
     public function authorize($request, &$args, $roleAssignments)
     {
-        import('lib.pkp.classes.security.authorization.SubmissionAccessPolicy');
-        $this->addPolicy(new SubmissionAccessPolicy($request, $args, $roleAssignments));
         import('lib.pkp.classes.security.authorization.PublicationAccessPolicy');
         $this->addPolicy(new PublicationAccessPolicy($request, $args, $roleAssignments));
+        $this->addPolicy(new ThothRegistrationPolicy());
         return parent::authorize($request, $args, $roleAssignments);
     }
 

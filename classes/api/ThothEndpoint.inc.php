@@ -19,6 +19,7 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use ThothApi\Exception\QueryException;
 
+import('plugins.generic.thoth.classes.api.ThothRegistrationPolicy');
 import('plugins.generic.thoth.classes.facades.ThothService');
 import('plugins.generic.thoth.classes.facades.ThothRepo');
 import('plugins.generic.thoth.classes.exceptions.MetadataSynchronizationException');
@@ -45,9 +46,9 @@ class ThothEndpoint
         array_unshift(
             $endpoints['PUT'],
             [
-                'pattern' => $handler->getEndpointPattern() . '/{submissionId}/register',
+                'pattern' => $rootPattern . '/{submissionId:\d+}/register',
                 'handler' => [$this, 'register'],
-                'roles' => [ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR],
+                'roles' => ThothRegistrationPolicy::ROLES,
             ]
         );
 
@@ -122,7 +123,7 @@ class ThothEndpoint
         $submission = $handler->getAuthorizedContextObject(ASSOC_TYPE_SUBMISSION);
         $params = $slimRequest->getParsedBody();
 
-        $thothImprintId = $params['thothImprintId'];
+        $thothImprintId = $params['thothImprintId'] ?? null;
         if (!$thothImprintId) {
             return $response->withStatus(400)->withJson(
                 ['thothImprintId' => [__('plugins.generic.thoth.imprint.required')]]
@@ -137,8 +138,11 @@ class ThothEndpoint
             return $response->withStatus(403)->withJsonError('api.submissions.403.contextRequired');
         }
 
-        if (!$this->canEditPublication($request, $submission)) {
-            return $response->withStatus(403)->withJsonError('api.submissions.403.userCantEdit');
+        $registrationPolicy = new ThothRegistrationPolicy();
+        $authorizedContext = $request->getRouter()->getHandler()->getAuthorizedContext();
+        $registrationPolicy->setAuthorizedContext($authorizedContext);
+        if ($registrationPolicy->effect() !== AUTHORIZATION_PERMIT) {
+            return $response->withStatus(403)->withJsonError('user.authorization.accessibleWorkflowStage');
         }
 
         if ($submission->getData('thothWorkId')) {
