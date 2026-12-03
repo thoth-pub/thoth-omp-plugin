@@ -91,9 +91,6 @@ msgstr "The Work can not be unlinked because it still exists in Thoth."
 msgid "plugins.generic.thoth.register"
 msgstr "Register"
 
-msgid "plugins.generic.thoth.register.label"
-msgstr "Thoth registration"
-
 msgid "plugins.generic.thoth.register.warning"
 msgstr "The submission metadata can not be submitted to Thoth because of the following errors:"
 
@@ -384,3 +381,12 @@ msgstr "This work is already linked to another submission in this press."
 
 msgid "plugins.generic.thoth.link.synchronizationFailed"
 msgstr "The work was linked, but metadata synchronization failed. Use Update Metadata to try again."
+
+msgid "plugins.generic.thoth.register.publicationVersion"
+msgstr "Publication version"
+
+msgid "plugins.generic.thoth.register.publicationVersion.description"
+msgstr "This publication has more than one version. Select the version whose metadata you want to register with Thoth."
+
+msgid "plugins.generic.thoth.register.publicationVersion.option"
+msgstr "Version {$version}"

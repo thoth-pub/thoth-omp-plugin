@@ -91,9 +91,6 @@ msgstr "A obra não pode ser desvinculada porque ainda existe na Thoth."
 msgid "plugins.generic.thoth.register"
 msgstr "Registrar"
 
-msgid "plugins.generic.thoth.register.label"
-msgstr "Registro em Thoth"
-
 msgid "plugins.generic.thoth.register.warning"
 msgstr "Os metadados da submissão não podem ser enviados para Thoth devido aos seguintes erros:"
 
@@ -384,3 +381,12 @@ msgstr "Esta obra já está vinculada a outra submissão nesta editora."
 
 msgid "plugins.generic.thoth.link.synchronizationFailed"
 msgstr "A obra foi vinculada, mas a sincronização dos metadados falhou. Use Atualizar metadados para tentar novamente."
+
+msgid "plugins.generic.thoth.register.publicationVersion"
+msgstr "Versão da publicação"
+
+msgid "plugins.generic.thoth.register.publicationVersion.description"
+msgstr "Esta publicação tem mais de uma versão. Selecione a versão cujos metadados deseja registrar na Thoth."
+
+msgid "plugins.generic.thoth.register.publicationVersion.option"
+msgstr "Versão {$version}"

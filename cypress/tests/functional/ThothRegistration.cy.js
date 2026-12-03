@@ -3,7 +3,7 @@
  * Copyright (c) 2024-2026 Thoth
  * Distributed under the GNU GPL v3. See docs/COPYING.
  */
-import {seedCompleteBook, seedDraftBook, readRegisteredWork} from '../../support/thoth';
+import {seedCompleteBook, seedDraftBook, seedVersionedBook, readRegisteredWork} from '../../support/thoth';
 
 describe('Thoth book registration', function () {
 	it('registers a published monograph with complete metadata using the Register button', function () {
@@ -22,7 +22,7 @@ describe('Thoth book registration', function () {
 
 			// Confirm registration with the disposable publisher's imprint.
 			// PKP submits forms as POST with a method override for the PUT endpoint.
-			cy.intercept('POST', `**/api/v1/_submissions/${this.book.submissionId}/register`).as('register');
+			cy.intercept('POST', `**/api/v1/submissions/${this.book.submissionId}/register`).as('register');
 			cy.get('.pkpPublication__thoth').contains('a', /^\s*Register\s*$/).click();
 			cy.get('.pkpWorkflow__thothRegisterModal form').should('be.visible').within(() => {
 				cy.contains('Please note that these titles are being marked as "Forthcoming" in Thoth').should('be.visible');
@@ -134,13 +134,37 @@ describe('Thoth book registration', function () {
 			cy.get('.pkpPublication__thoth').contains('a', /^\s*Register\s*$/).should('not.exist');
 		});
 	});
+	it('registers the version selected in the form while another version is current in OMP', function () {
+		seedVersionedBook().then((book) => {
+			cy.login('admin', 'admin', 'publicknowledge');
+			cy.visit(`/index.php/publicknowledge/workflow/access/${book.submissionId}`);
+			cy.get('#publication-button').click();
+			cy.get('.pkpPublication').should('be.visible');
+			cy.intercept('POST', `**/api/v1/submissions/${book.submissionId}/register`).as('registerVersion');
+			cy.get('.pkpPublication__thoth').contains('a', /^\s*Register\s*$/).click();
+			cy.get('.pkpWorkflow__thothRegisterModal form').should('be.visible').within(() => {
+				cy.contains('This publication has more than one version.').should('be.visible');
+				cy.get('select').then(($fields) => {
+					expect(Array.from($fields, (field) => field.name)).to.deep.eq(['publicationId', 'thothImprintId', 'thothWorkType']);
+				});
+				cy.get('select[name="publicationId"]').select('Version 2');
+				cy.get('select[name="thothImprintId"]').select('Cypress Imprint');
+				cy.contains('button', /^\s*Register\s*$/).should('be.enabled').click();
+			});
+			cy.wait('@registerVersion').its('response.statusCode').should('eq', 200);
+			readRegisteredWork(book.key).then((work) => {
+				expect(work).to.include({edition: 2, title: book.revisedTitle});
+				expect(work.landingPage).to.contain(`/catalog/book/${book.submissionId}/version/${book.revisedPublicationId}`);
+			});
+		});
+	});
 	it('registers an unpublished book as Forthcoming', function () {
 		seedDraftBook().then((book) => {
 			cy.login('admin', 'admin', 'publicknowledge');
 			cy.visit(`/index.php/publicknowledge/workflow/access/${book.submissionId}`);
 			cy.get('#publication-button').click();
 			cy.get('.pkpPublication').should('be.visible');
-			cy.intercept('POST', `**/api/v1/_submissions/${book.submissionId}/register`).as('register');
+			cy.intercept('POST', `**/api/v1/submissions/${book.submissionId}/register`).as('register');
 			cy.get('.pkpPublication__thoth').contains('a', /^\s*Register\s*$/).click();
 			cy.get('.pkpWorkflow__thothRegisterModal form').should('be.visible').within(() => {
 				cy.contains('Please note that these titles are being marked as "Forthcoming" in Thoth')

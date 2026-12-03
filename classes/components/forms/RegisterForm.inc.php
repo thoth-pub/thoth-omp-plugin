@@ -33,6 +33,7 @@ class RegisterForm extends FormComponent
     public $method = 'PUT';
 
     private $linkTarget = [];
+    private $versionId;
 
     public function __construct($action, $imprints, $workType, $errors, ?array $candidate = null)
     {
@@ -103,7 +104,23 @@ class RegisterForm extends FormComponent
 
     public function getConfig()
     {
-        return parent::getConfig() + ['linkTarget' => $this->linkTarget];
+        return parent::getConfig() + ['linkTarget' => $this->linkTarget, 'versionId' => $this->versionId];
+    }
+
+    public function setPublicationVersions(int $publicationId, array $options): void
+    {
+        $this->versionId = $publicationId;
+        if (count($options) > 1) {
+            $nextField = $this->getField('thothImprintId') ?? $this->fields[0];
+            $this->addField(new FieldSelect('publicationId', [
+                'label' => __('plugins.generic.thoth.register.publicationVersion'),
+                'description' => __('plugins.generic.thoth.register.publicationVersion.description'),
+                'options' => $options,
+                'required' => true,
+                'groupId' => 'default',
+                'value' => $publicationId,
+            ]), [FIELD_POSITION_BEFORE, $nextField->name]);
+        }
     }
 
     private function addValidationResult(array $errors, ?array $candidate): void

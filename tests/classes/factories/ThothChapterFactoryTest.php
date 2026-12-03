@@ -55,6 +55,8 @@ class ThothChapterFactoryTest extends PKPTestCase
                     ->shouldReceive('getData')
                     ->with('submissionId')
                     ->andReturn(17)
+                    ->shouldReceive('getId')
+                    ->andReturn(17)
                     ->getMock()
             )
             ->getMock();
@@ -69,6 +71,9 @@ class ThothChapterFactoryTest extends PKPTestCase
                     ->shouldReceive('getData')
                     ->with('contextId')
                     ->andReturn(99)
+                    ->shouldReceive('getData')
+                    ->with('currentPublicationId')
+                    ->andReturn(17)
                     ->shouldReceive('getBestId')
                     ->withAnyArgs()
                     ->andReturn(17)
