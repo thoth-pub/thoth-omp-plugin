@@ -383,3 +383,12 @@ msgstr "Esta obra ya está vinculada a otro envío de esta editorial."
 
 msgid "plugins.generic.thoth.link.synchronizationFailed"
 msgstr "La obra se ha vinculado, pero ha fallado la sincronización de los metadatos. Use Actualizar metadatos para volver a intentarlo."
+
+msgid "plugins.generic.thoth.register.publicationVersion"
+msgstr "Versión de la publicación"
+
+msgid "plugins.generic.thoth.register.publicationVersion.description"
+msgstr "Esta publicación tiene más de una versión. Selecciona la versión cuyos metadatos quieres registrar en Thoth."
+
+msgid "plugins.generic.thoth.register.publicationVersion.option"
+msgstr "Versión {$version}"

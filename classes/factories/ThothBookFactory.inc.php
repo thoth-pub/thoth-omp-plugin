@@ -21,6 +21,8 @@ use ThothApi\GraphQL\Enums\WorkStatus;
 use ThothApi\GraphQL\Enums\WorkType;
 use ThothApi\GraphQL\Inputs\PatchWork as ThothWork;
 
+import('plugins.generic.thoth.classes.factories.ThothPublicationCatalogPath');
+
 class ThothBookFactory
 {
     public function createFromPublication($publication)
@@ -43,7 +45,7 @@ class ThothBookFactory
                 $context->getPath(),
                 'catalog',
                 'book',
-                $submission->getBestId()
+                ThothPublicationCatalogPath::forPublication($submission, $publication)
             ),
         ];
 

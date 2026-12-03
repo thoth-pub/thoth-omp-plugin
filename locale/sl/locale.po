@@ -389,3 +389,12 @@ msgstr "To delo je že povezano z drugim prispevkom te založbe."
 
 msgid "plugins.generic.thoth.link.synchronizationFailed"
 msgstr "Delo je bilo povezano, vendar sinhronizacija metapodatkov ni uspela. Za ponovni poskus uporabite Posodobi metapodatke."
+
+msgid "plugins.generic.thoth.register.publicationVersion"
+msgstr "Različica publikacije"
+
+msgid "plugins.generic.thoth.register.publicationVersion.description"
+msgstr "Ta publikacija ima več različic. Izberite različico, katere metapodatke želite registrirati v Thothu."
+
+msgid "plugins.generic.thoth.register.publicationVersion.option"
+msgstr "Različica {$version}"

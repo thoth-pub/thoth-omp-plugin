@@ -22,6 +22,7 @@ use APP\handler\Handler;
 use APP\i18n\AppLocale;
 use APP\template\TemplateManager;
 use Illuminate\Support\Str;
+use PKP\core\JSONMessage;
 use PKP\plugins\PluginRegistry;
 use PKP\security\Role;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -150,11 +151,29 @@ class RegisterHandler extends Handler
         }
         $registerForm = new RegisterForm($publicationApiUrl, $imprints, $workType, $errors, $candidate);
 
-        $settingsData = [
-            'components' => [
-                'register' => $registerForm->getConfig(),
-            ],
-        ];
+        $versionOptions = [];
+        foreach ($this->submission->getData('publications') as $version) {
+            $versionOptions[] = [
+                'value' => (int) $version->getId(),
+                'label' => __('plugins.generic.thoth.register.publicationVersion.option', ['version' => $version->getData('version')]),
+            ];
+        }
+        $registerForm->setPublicationVersions((int) $this->publication->getId(), $versionOptions);
+        $formConfig = $registerForm->getConfig();
+        if ($request->getUserVar('formConfig')) {
+            return new JSONMessage(true, $formConfig);
+        }
+
+        $formConfig['versionUrl'] = $request->getDispatcher()->url(
+            $request,
+            ROUTE_PAGE,
+            $submissionContext->getPath(),
+            'thoth',
+            'register',
+            null,
+            ['submissionId' => $this->submission->getId()]
+        );
+        $settingsData = ['components' => ['register' => $formConfig]];
 
         $templateMgr->assign('registerData', $settingsData);
 
