@@ -27,18 +27,71 @@
           props: {
             linkTarget: {type: [Array, Object], required: true},
             linkErrorId: {type: String, required: true},
+            versionId: {type: Number, required: true},
+            versionUrl: {type: String, required: true},
+          },
+          data() {
+            return {refreshingVersion: false, versionRequest: 0};
           },
           computed: {
             submitValues() {
               return {
                 ...form.computed.submitValues.call(this),
-                ...this.linkTarget,
+                ...(this.linkTarget.workId ? this.linkTarget : {publicationId: this.versionId}),
                 disableErrorNotification: 1,
               };
             },
           },
           methods: {
+            fieldChanged(name, prop, value, localeKey) {
+              if (this.isSaving && !this.refreshingVersion) {
+                return;
+              }
+              form.methods.fieldChanged.call(this, name, prop, value, localeKey);
+              if (name === 'publicationId' && value) {
+                this.refreshVersion(value);
+              }
+            },
+            async refreshVersion(publicationId) {
+              const request = ++this.versionRequest;
+              this.refreshingVersion = this.isSaving = publicationId !== this.versionId;
+              if (!this.refreshingVersion) {
+                return;
+              }
+              document.getElementById(this.linkErrorId).hidden = true;
+              try {
+                const {status, content} = await $.getJSON(this.versionUrl, {publicationId, formConfig: 1});
+                if (request !== this.versionRequest) {
+                  return;
+                }
+                if (!status || !content || !content.fields) {
+                  throw new Error();
+                }
+                for (const field of content.fields) {
+                  if (['thothImprintId', 'thothWorkType'].includes(field.name)) {
+                    const previous = this.fields.find(({name}) => name === field.name);
+                    if (previous && field.options.some(({value}) => value === previous.value)) {
+                      field.value = previous.value;
+                    }
+                  }
+                }
+                this.$emit('set', this.id, content);
+              } catch (error) {
+                if (request === this.versionRequest) {
+                  form.methods.fieldChanged.call(this, 'publicationId', 'value', null);
+                  this.$emit('set', this.id, {errors: {...this.errors, publicationId: [this.__('common.unknownError')]}});
+                }
+              } finally {
+                if (request === this.versionRequest) {
+                  this.refreshingVersion = this.isSaving = false;
+                }
+              }
+            },
             submit() {
+              const selected = this.fields.find(({name}) => name === 'publicationId');
+              if (this.isSaving || (selected && selected.value !== this.versionId)) {
+                return;
+              }
               if (this.linkTarget.workId) {
                 document.getElementById(this.linkErrorId).hidden = true;
               }

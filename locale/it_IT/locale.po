@@ -380,3 +380,12 @@ msgstr "Quest’opera è già collegata a un’altra proposta di questa casa edi
 
 msgid "plugins.generic.thoth.link.synchronizationFailed"
 msgstr "L’opera è stata collegata, ma la sincronizzazione dei metadati non è riuscita. Usa Aggiorna metadati per riprovare."
+
+msgid "plugins.generic.thoth.register.publicationVersion"
+msgstr "Versione della pubblicazione"
+
+msgid "plugins.generic.thoth.register.publicationVersion.description"
+msgstr "Questa pubblicazione ha più di una versione. Seleziona la versione di cui vuoi registrare i metadati in Thoth."
+
+msgid "plugins.generic.thoth.register.publicationVersion.option"
+msgstr "Versione {$version}"

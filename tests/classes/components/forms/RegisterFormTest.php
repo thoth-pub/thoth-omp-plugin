@@ -54,4 +54,39 @@ class RegisterFormTest extends PKPTestCase
         self::assertStringContainsString(__('plugins.generic.thoth.register.warning'), $warning['description']);
         self::assertArrayNotHasKey('submitButton', $form->pages[0]);
     }
+
+    public function testVersionSelectionWithDescriptionIsImmediatelyBeforeTheImprint(): void
+    {
+        $form = new RegisterForm('/register', [], WORK_TYPE_AUTHORED_WORK, []);
+        $form->setPublicationVersions(1, [
+            ['value' => 1, 'label' => 'Version 1'],
+            ['value' => 2, 'label' => 'Version 2'],
+        ]);
+
+        self::assertSame(
+            ['validation', 'publicationId', 'thothImprintId', 'thothWorkType'],
+            array_map(fn ($field) => $field->name, $form->fields)
+        );
+        self::assertSame(
+            __('plugins.generic.thoth.register.publicationVersion.description'),
+            $form->fields[1]->getConfig()['description']
+        );
+    }
+
+    public function testVersionSelectionRemainsAvailableWhenTheSelectedVersionCannotBeRegistered(): void
+    {
+        $form = new RegisterForm('/register', [], WORK_TYPE_AUTHORED_WORK, ['Duplicate DOI']);
+        $options = [
+            ['value' => 1, 'label' => 'Version 1'],
+            ['value' => 2, 'label' => 'Version 2'],
+        ];
+        $form->setPublicationVersions(2, $options);
+
+        $selector = $form->fields[0]->getConfig();
+        self::assertSame('publicationId', $selector['name']);
+        self::assertSame(2, $selector['value']);
+        self::assertSame($options, $selector['options']);
+        self::assertSame('registerNotice', $form->fields[1]->getConfig()['name']);
+        self::assertArrayNotHasKey('submitButton', $form->pages[0]);
+    }
 }

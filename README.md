@@ -58,6 +58,7 @@ After enabling the plugin, go to the plugin settings and fill in:
 ### Registering Monographs
 
 In the **Publication** tab, use **Register** next to the Thoth status to send metadata before or after publishing in OMP.
+If the submission has several publication versions, choose the version to send in the registration form.
 
 <img src="/docs/images/register_button.png" alt="Register button in the publication workflow" width="700">
 <img src="/docs/images/register_modal.png" alt="Registration modal with imprint selection" width="700">

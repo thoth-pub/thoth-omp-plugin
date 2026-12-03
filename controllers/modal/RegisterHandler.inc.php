@@ -21,6 +21,7 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 import('classes.handler.Handler');
+import('lib.pkp.classes.core.JSONMessage');
 
 import('plugins.generic.thoth.classes.api.ThothRegistrationPolicy');
 import('plugins.generic.thoth.classes.facades.ThothService');
@@ -146,11 +147,29 @@ class RegisterHandler extends Handler
         }
         $registerForm = new RegisterForm($publicationApiUrl, $imprints, $workType, $errors, $candidate);
 
-        $settingsData = [
-            'components' => [
-                'register' => $registerForm->getConfig(),
-            ],
-        ];
+        $versionOptions = [];
+        foreach ($this->submission->getData('publications') as $version) {
+            $versionOptions[] = [
+                'value' => (int) $version->getId(),
+                'label' => __('plugins.generic.thoth.register.publicationVersion.option', ['version' => $version->getData('version')]),
+            ];
+        }
+        $registerForm->setPublicationVersions((int) $this->publication->getId(), $versionOptions);
+        $formConfig = $registerForm->getConfig();
+        if ($request->getUserVar('formConfig')) {
+            return new JSONMessage(true, $formConfig);
+        }
+
+        $formConfig['versionUrl'] = $request->getDispatcher()->url(
+            $request,
+            ROUTE_PAGE,
+            $submissionContext->getPath(),
+            'thoth',
+            'register',
+            null,
+            ['submissionId' => $this->submission->getId()]
+        );
+        $settingsData = ['components' => ['register' => $formConfig]];
 
         $templateMgr->assign('registerData', $settingsData);
 

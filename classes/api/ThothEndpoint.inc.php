@@ -121,7 +121,7 @@ class ThothEndpoint
         $request = Application::get()->getRequest();
         $handler = $request->getRouter()->getHandler();
         $submission = $handler->getAuthorizedContextObject(ASSOC_TYPE_SUBMISSION);
-        $params = $slimRequest->getParsedBody();
+        $params = (array) $slimRequest->getParsedBody();
 
         $thothImprintId = $params['thothImprintId'] ?? null;
         if (!$thothImprintId) {
@@ -149,7 +149,17 @@ class ThothEndpoint
             return $response->withStatus(403)->withJsonError('plugins.generic.thoth.api.403.alreadyRegistered');
         }
 
-        $publication = $submission->getCurrentPublication();
+        if (array_key_exists('publicationId', $params)) {
+            $publicationId = $params['publicationId'];
+            $validId = (is_int($publicationId) || is_string($publicationId))
+                && filter_var($publicationId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false;
+            $publication = $validId ? Services::get('publication')->get((int) $publicationId) : null;
+        } else {
+            $publication = $submission->getCurrentPublication();
+        }
+        if (!$publication || (int) $publication->getData('submissionId') !== (int) $submission->getId()) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
 
         $failure = [
             'id' => $submission->getId(),
