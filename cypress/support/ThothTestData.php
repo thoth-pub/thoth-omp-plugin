@@ -29,8 +29,8 @@ try {
         $settings->updateSetting(1, 'thothplugin', 'enabled', true, 'bool');
         $settings->updateSetting(1, 'thothplugin', 'token', Crypt::encrypt($credentials['token']), 'string');
         echo "Disposable plugin configured\n";
-    } elseif (in_array($command, ['create', 'create-complete', 'create-draft', 'create-linked-draft'], true)) {
-        $published = in_array($command, ['create', 'create-complete'], true);
+    } elseif (in_array($command, ['create', 'create-complete', 'create-draft', 'create-linked-draft', 'create-versioned'], true)) {
+        $published = in_array($command, ['create', 'create-complete', 'create-versioned'], true);
         $status = $published ? Submission::STATUS_PUBLISHED : Submission::STATUS_QUEUED;
         $key = bin2hex(random_bytes(16));
         $group = $argv[2] ?? null;
@@ -55,7 +55,7 @@ try {
                     . 'the changing relationship between university presses and their readers.',
             ],
         ];
-        $book = $books[$command === 'create-complete' ? 'create' : $command];
+        $book = $books[$published ? 'create' : $command];
         $suffix = ' [' . ($group !== null ? $group . '-' : '') . substr($key, 0, 10) . ']';
         $title = $book['title'] . $suffix;
         $submission = Repo::submission()->newDataObject([
@@ -72,6 +72,13 @@ try {
         $publicationId = Repo::submission()->get($id)->getData('currentPublicationId');
         $fixture = ['publicationId' => $publicationId, 'key' => $key, 'submissionId' => $id, 'title' => $title,
             'imprintId' => $credentials['imprintId']];
+        if ($command === 'create-versioned') {
+            $fixture['revisedTitle'] = 'Revised: ' . $title;
+            $fixture['revisedPublicationId'] = Repo::publication()->add(Repo::publication()->newDataObject([
+                'submissionId' => $id, 'version' => 2, 'locale' => 'en', 'status' => Submission::STATUS_QUEUED,
+                'title' => ['en' => $fixture['revisedTitle']], 'abstract' => ['en' => $book['abstract']],
+            ]));
+        }
         if ($command === 'create-complete') {
             require __DIR__ . '/CompleteBookFixture.php';
             $fixture += seedCompleteMetadata($fixture, $credentials);
@@ -123,7 +130,7 @@ try {
         }
         $selection = isset($fixture['metadata'])
             ? file_get_contents(__DIR__ . '/completeWork.graphql')
-            : 'query($id: Uuid!) { work(workId: $id) { workId workStatus workType '
+            : 'query($id: Uuid!) { work(workId: $id) { workId workStatus workType edition landingPage '
                 . 'imprint { imprintId } titles { title } } }';
         $work = thothFixtureGraphql(
             $credentials,

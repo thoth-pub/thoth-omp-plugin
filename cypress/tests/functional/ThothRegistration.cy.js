@@ -3,7 +3,7 @@
 * Copyright (c) 2024-2026 Thoth
 * Distributed under the GNU GPL v3. See docs/COPYING.
 */
-import {seedCompleteBook, seedDraftBook, readRegisteredWork} from '../../support/thoth';
+import {seedCompleteBook, seedDraftBook, seedVersionedBook, readRegisteredWork} from '../../support/thoth';
 
 describe('Thoth book registration', function () {
 	it('registers a published monograph with complete metadata using the Register button', function () {
@@ -20,6 +20,7 @@ describe('Thoth book registration', function () {
 			// PKP submits forms as POST with a method override for the PUT endpoint.
 			cy.intercept('POST', `**/api/v1/_submissions/${this.book.submissionId}/register`).as('register');
 			cy.contains('span', 'Thoth Status:').parent().contains('button', /^\s*Register\s*$/).click();
+			cy.get('select[name="publicationId"]').should('not.exist');
 			cy.get('.pkpWorkflow__thothRegisterModal form').should('be.visible').within(() => {
 				cy.contains('Please note that these titles are being marked as "Forthcoming" in Thoth').should('be.visible');
 				cy.get('select[name="thothImprintId"]').select('Cypress Imprint');
@@ -126,6 +127,50 @@ describe('Thoth book registration', function () {
 			cy.contains('span', 'Thoth Status:').parent().contains('span', /^\s*Forthcoming\s*$/).scrollIntoView();
 			cy.contains('span', 'Thoth Status:').parent().contains('span', /^\s*Forthcoming\s*$/).should('be.visible');
 			cy.contains('span', 'Thoth Status:').parent().contains('button', /^\s*Register\s*$/).should('not.exist');
+		});
+	});
+	it('registers the selected version even when another version is current in OMP', function () {
+		seedVersionedBook().then((book) => {
+			cy.login('admin', 'admin', 'publicknowledge');
+			cy.visit(`/index.php/publicknowledge/en/workflow/access/${book.submissionId}`);
+			cy.openWorkflowMenu('Title & Abstract');
+			cy.contains('span', 'Thoth Status:').parent().contains('button', /^\s*Register\s*$/).click();
+
+			cy.intercept({method: 'GET', pathname: '**/thoth/register', query: {formConfig: '1'}}).as('versionForm');
+			cy.intercept('POST', `**/_submissions/${book.submissionId}/register`).as('registerVersion');
+			cy.get('.pkpWorkflow__thothRegisterModal form').should('be.visible').within(() => {
+				cy.contains('This publication has more than one version.').should('be.visible');
+				cy.get('select').then(($selects) => {
+					expect(Array.from($selects, (select) => select.name)).to.deep.eq(['publicationId', 'thothImprintId', 'thothWorkType']);
+				});
+				cy.get('select[name="publicationId"]').should('have.value', String(book.revisedPublicationId)).within(() => {
+					cy.contains('option', 'Version 1').should('exist');
+					cy.contains('option', 'Version 2').should('exist');
+				});
+				cy.get('select[name="thothImprintId"]').select('Cypress Imprint');
+				cy.get('select[name="publicationId"]').select('Version 1');
+			});
+			cy.wait('@versionForm').its('request.query.publicationId').should('eq', String(book.publicationId));
+
+			cy.intercept({
+				method: 'GET', pathname: '**/thoth/register', query: {formConfig: '1'}, times: 1,
+			}, {statusCode: 503}).as('versionUnavailable');
+			cy.get('.pkpWorkflow__thothRegisterModal select[name="publicationId"]').select('Version 2');
+			cy.wait('@versionUnavailable');
+			cy.get('.pkpWorkflow__thothRegisterModal .pkpFieldError').should('be.visible');
+			cy.get('.pkpWorkflow__thothRegisterModal').contains('button', /^\s*Register\s*$/).should('be.disabled');
+
+			cy.get('.pkpWorkflow__thothRegisterModal select[name="publicationId"]').select('Version 2');
+			cy.wait('@versionForm').its('request.query.publicationId').should('eq', String(book.revisedPublicationId));
+			cy.get('.pkpWorkflow__thothRegisterModal form').within(() => {
+				cy.get('select[name="publicationId"]').should('have.value', String(book.revisedPublicationId));
+				cy.contains('button', /^\s*Register\s*$/).should('be.enabled').click();
+			});
+			cy.wait('@registerVersion').its('response.statusCode').should('eq', 200);
+			readRegisteredWork(book.key).then((work) => {
+				expect(work).to.include({edition: 2, title: book.revisedTitle});
+				expect(work.landingPage).to.contain(`/catalog/book/${book.submissionId}/version/${book.revisedPublicationId}`);
+			});
 		});
 	});
 	it('registers an unpublished book as Forthcoming', function () {

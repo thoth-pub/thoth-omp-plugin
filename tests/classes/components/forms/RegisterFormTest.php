@@ -10,6 +10,8 @@
 
 namespace APP\plugins\generic\thoth\tests\classes\components\forms;
 
+require_once(__DIR__ . '/../../../../vendor/autoload.php');
+
 use APP\plugins\generic\thoth\classes\components\forms\RegisterForm;
 use APP\plugins\generic\thoth\classes\components\forms\ThothValidationMessageFormatter;
 use APP\submission\Submission;
@@ -44,6 +46,41 @@ class RegisterFormTest extends PKPTestCase
         self::assertSame(__('plugins.generic.thoth.link'), $form->pages[0]['submitButton']['label']);
         self::assertSame(['workId' => 'existing-work', 'imprintId' => 'imprint'], $form->hiddenFields);
         self::assertSame($details, $confirmation['description']);
+    }
+
+    public function testVersionSelectionWithDescriptionIsImmediatelyBeforeTheImprint(): void
+    {
+        $form = new RegisterForm('/register', [], Submission::WORK_TYPE_AUTHORED_WORK, []);
+        $form->setPublicationVersions(1, [
+            ['value' => 1, 'label' => 'Version 1'],
+            ['value' => 2, 'label' => 'Version 2'],
+        ]);
+
+        self::assertSame(
+            ['validation', 'publicationId', 'thothImprintId', 'thothWorkType'],
+            array_map(fn ($field) => $field->name, $form->fields)
+        );
+        self::assertSame(
+            __('plugins.generic.thoth.register.publicationVersion.description'),
+            $form->fields[1]->getConfig()['description']
+        );
+    }
+
+    public function testVersionSelectionRemainsAvailableWhenTheSelectedVersionCannotBeRegistered(): void
+    {
+        $form = new RegisterForm('/register', [], Submission::WORK_TYPE_AUTHORED_WORK, ['Duplicate DOI']);
+        $options = [
+            ['value' => 1, 'label' => 'Version 1'],
+            ['value' => 2, 'label' => 'Version 2'],
+        ];
+        $form->setPublicationVersions(2, $options);
+
+        $selector = $form->fields[0]->getConfig();
+        self::assertSame('publicationId', $selector['name']);
+        self::assertSame(2, $selector['value']);
+        self::assertSame($options, $selector['options']);
+        self::assertSame('registerNotice', $form->fields[1]->getConfig()['name']);
+        self::assertArrayNotHasKey('submitButton', $form->pages[0]);
     }
 
     public function testShowsOnlyTheWarningWhenNoWorkCanBeLinked(): void

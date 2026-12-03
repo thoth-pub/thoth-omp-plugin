@@ -29,7 +29,6 @@ use APP\plugins\generic\thoth\classes\factories\ThothLocationFactory;
 use APP\plugins\generic\thoth\classes\factories\ThothPublicationFactory;
 use APP\plugins\generic\thoth\classes\factories\ThothTitleFactory;
 use APP\plugins\generic\thoth\classes\listeners\PublicationEditListener;
-use APP\plugins\generic\thoth\classes\listeners\PublicationPublishListener;
 use APP\plugins\generic\thoth\classes\notification\ThothNotification;
 use APP\plugins\generic\thoth\classes\pkp\OmpMetadataSource;
 use APP\plugins\generic\thoth\classes\services\FeatureVideoSubmissionService;
@@ -73,11 +72,6 @@ class ThothServiceProvider implements ContainerProvider
             fn () => Repo::submission(),
             fn ($container) => fn () => $container->get('bookService'),
             'notification',
-        ]);
-        $container->singletonClass('publicationPublishListener', PublicationPublishListener::class, [
-            fn ($container) => fn () => $container->get('bookRegistrationService'),
-            'notification',
-            fn () => Application::get()->getRequest(),
         ]);
         $container->singletonClass('endpoint', ThothEndpoint::class, [
             fn ($container) => fn () => $container->get('bookService'),

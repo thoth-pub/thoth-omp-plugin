@@ -62,11 +62,8 @@ class ThothEndpoint implements HasAuthorizationPolicy
             '{submissionId}/register',
             $this->register(...),
             'thoth.register',
-            [
-                Role::ROLE_ID_SITE_ADMIN,
-                Role::ROLE_ID_MANAGER,
-            ],
-            new ThothWriteAuthorization(false)
+            ThothRegistrationAuthorization::ROLES,
+            new ThothRegistrationAuthorization()
         );
 
         $apiHandler->addRoute(
@@ -194,7 +191,20 @@ class ThothEndpoint implements HasAuthorizationPolicy
             );
         }
 
-        $publication = $submission->getCurrentPublication();
+        if ($illuminateRequest->has('publicationId')) {
+            $publicationId = $illuminateRequest->input('publicationId');
+            $validId = (is_int($publicationId) || is_string($publicationId))
+                && filter_var($publicationId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false;
+            $publication = $validId ? Repo::publication()->get((int) $publicationId, $submissionId) : null;
+        } else {
+            $publication = $submission->getCurrentPublication();
+        }
+        if (!$publication) {
+            return response()->json(
+                ['error' => __('api.404.resourceNotFound')],
+                Response::HTTP_NOT_FOUND
+            );
+        }
 
         $failure = [
             'id' => $submission->getId(),
