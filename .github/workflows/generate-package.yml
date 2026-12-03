@@ -42,6 +42,7 @@ jobs:
           mkdir $PLUGIN_NAME
           shopt -s extglob
           cp -r !($PLUGIN_NAME|.git*|.|..|tests|cypress|resources|CLAUDE.md|package.json|package-lock.json|vite.config.js|i18nExtractKeys.vite.js) $PLUGIN_NAME
+          install -D -m 644 resources/thema-v1.6-codes.json "$PLUGIN_NAME/resources/thema-v1.6-codes.json"
           wget -O composer.phar https://getcomposer.org/composer-stable.phar
           php composer.phar install -d ${PLUGIN_NAME}
           tar -zcvf "${PLUGIN_NAME}-omp-${OMP_SERIES}.tar.gz" "$PLUGIN_NAME"
