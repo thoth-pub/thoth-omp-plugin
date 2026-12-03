@@ -13,6 +13,7 @@ const runHelper = (operation, key) => {
 export const seedPublishedBook = (group) => runHelper('create', group);
 export const seedCompleteBook = () => runHelper('create-complete');
 export const seedDraftBook = () => runHelper('create-draft');
+export const seedVersionedBook = () => runHelper('create-versioned');
 export const seedLinkedDraftBook = () => runHelper('create-linked-draft');
 export const readBookState = (key) => runHelper('inspect', key);
 export const readRegisteredWork = (key) => runHelper('verify', key);

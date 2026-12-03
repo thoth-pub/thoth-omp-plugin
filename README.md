@@ -57,15 +57,8 @@ After enabling the plugin, go to the plugin settings and fill in:
 
 ### Registering Monographs
 
-#### Unpublished Monographs
-
-Register metadata in Thoth during the publishing process by selecting the option to register metadata in the publish modal and choosing an imprint.
-
-<img src="/docs/images/register_field.png" alt="Publish modal with Thoth registration option" width="700">
-
-#### Published Monographs
-
-Register metadata for already-published monographs by using the 'Register' button next to the publication status.
+In the **Publication** tab, use **Register** next to the Thoth status to send metadata before or after publishing in OMP.
+If the submission has several publication versions, choose the version to send in the registration form.
 
 <img src="/docs/images/register_button.png" alt="Register button in the publication workflow" width="700">
 <img src="/docs/images/register_modal.png" alt="Registration modal with imprint selection" width="700">

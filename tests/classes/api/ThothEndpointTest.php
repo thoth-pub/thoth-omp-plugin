@@ -55,6 +55,10 @@ class ThothEndpointTest extends PKPTestCase
                 $routeNames[] = $definition['handler'][1];
             }
         }
+        $registrationRoute = array_values(array_filter($endpoints['PUT'], static function ($route) {
+            return $route['handler'][1] === 'register';
+        }));
+        self::assertSame([ROLE_ID_SITE_ADMIN, ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR, ROLE_ID_ASSISTANT], $registrationRoute[0]['roles']);
         $linkRoute = array_values(array_filter(
             $endpoints['PUT'],
             static function ($route): bool {
@@ -101,7 +105,7 @@ class ThothEndpointTest extends PKPTestCase
             $action,
             [ROLE_ID_ASSISTANT],
             $submissionService,
-            $action === 'register' ? 'registered-work' : null
+            null
         );
 
         // The request goes past the permission check and stops at the next validation of the action.
@@ -128,6 +132,30 @@ class ThothEndpointTest extends PKPTestCase
 
         $this->assertSame(403, $response->getStatusCode());
         $this->assertSame('api.submissions.403.userCantEdit', json_decode((string) $response->getBody(), true)['error']);
+    }
+
+    public function testRegistrationRequiresProductionAccessForAnAssistant(): void
+    {
+        $submissionService = $this->mockSubmissionService(false);
+        $response = $this->callWriteAction('register', [ROLE_ID_ASSISTANT], $submissionService, 'existing-work', []);
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertSame(
+            'user.authorization.accessibleWorkflowStage',
+            json_decode((string) $response->getBody(), true)['error']
+        );
+    }
+
+    public function testRegistrationAllowsManagerWithoutStageAssignment(): void
+    {
+        $submissionService = $this->mockSubmissionService(false);
+        $response = $this->callWriteAction('register', [ROLE_ID_MANAGER], $submissionService, 'existing-work', []);
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertSame(
+            'plugins.generic.thoth.api.403.alreadyRegistered',
+            json_decode((string) $response->getBody(), true)['error']
+        );
     }
 
     public function testWriteActionsAllowManagerWithoutStageAssignment()
@@ -164,7 +192,6 @@ class ThothEndpointTest extends PKPTestCase
     public function writeActions()
     {
         return [
-            'register' => ['register'],
             'unlink work' => ['unlinkWork'],
             'upload feature video' => ['uploadFeatureVideo'],
         ];

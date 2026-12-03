@@ -19,6 +19,8 @@ use ThothApi\GraphQL\Inputs\PatchWork as ThothWork;
 
 import('classes.submission.Submission');
 import('plugins.generic.thoth.classes.formatters.DoiFormatter');
+import('plugins.generic.thoth.classes.factories.ThothPublicationCatalogPath');
+
 class ThothBookFactory
 {
     public function createFromPublication($publication)
@@ -41,7 +43,7 @@ class ThothBookFactory
                 $context->getPath(),
                 'catalog',
                 'book',
-                $submission->getBestId()
+                ThothPublicationCatalogPath::forPublication($submission, $publication)
             ),
         ];
 

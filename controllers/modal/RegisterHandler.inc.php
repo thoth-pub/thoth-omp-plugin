@@ -21,7 +21,9 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 import('classes.handler.Handler');
+import('lib.pkp.classes.core.JSONMessage');
 
+import('plugins.generic.thoth.classes.api.ThothRegistrationPolicy');
 import('plugins.generic.thoth.classes.facades.ThothService');
 import('plugins.generic.thoth.classes.facades.ThothRepo');
 import('plugins.generic.thoth.classes.services.ThothMeCacheService');
@@ -37,10 +39,7 @@ class RegisterHandler extends Handler
     public function __construct()
     {
         parent::__construct();
-        $this->addRoleAssignment(
-            [ROLE_ID_SUB_EDITOR, ROLE_ID_MANAGER, ROLE_ID_ASSISTANT],
-            ['register']
-        );
+        $this->addRoleAssignment(ThothRegistrationPolicy::ROLES, ['register']);
     }
 
     public function initialize($request)
@@ -53,10 +52,9 @@ class RegisterHandler extends Handler
 
     public function authorize($request, &$args, $roleAssignments)
     {
-        import('lib.pkp.classes.security.authorization.SubmissionAccessPolicy');
-        $this->addPolicy(new SubmissionAccessPolicy($request, $args, $roleAssignments));
         import('lib.pkp.classes.security.authorization.PublicationAccessPolicy');
         $this->addPolicy(new PublicationAccessPolicy($request, $args, $roleAssignments));
+        $this->addPolicy(new ThothRegistrationPolicy());
         return parent::authorize($request, $args, $roleAssignments);
     }
 
@@ -149,11 +147,29 @@ class RegisterHandler extends Handler
         }
         $registerForm = new RegisterForm($publicationApiUrl, $imprints, $workType, $errors, $candidate);
 
-        $settingsData = [
-            'components' => [
-                'register' => $registerForm->getConfig(),
-            ],
-        ];
+        $versionOptions = [];
+        foreach ($this->submission->getData('publications') as $version) {
+            $versionOptions[] = [
+                'value' => (int) $version->getId(),
+                'label' => __('plugins.generic.thoth.register.publicationVersion.option', ['version' => $version->getData('version')]),
+            ];
+        }
+        $registerForm->setPublicationVersions((int) $this->publication->getId(), $versionOptions);
+        $formConfig = $registerForm->getConfig();
+        if ($request->getUserVar('formConfig')) {
+            return new JSONMessage(true, $formConfig);
+        }
+
+        $formConfig['versionUrl'] = $request->getDispatcher()->url(
+            $request,
+            ROUTE_PAGE,
+            $submissionContext->getPath(),
+            'thoth',
+            'register',
+            null,
+            ['submissionId' => $this->submission->getId()]
+        );
+        $settingsData = ['components' => ['register' => $formConfig]];
 
         $templateMgr->assign('registerData', $settingsData);
 

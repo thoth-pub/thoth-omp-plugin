@@ -16,6 +16,8 @@
 use ThothApi\GraphQL\Enums\LocationPlatform;
 use ThothApi\GraphQL\Inputs\PatchLocation as ThothLocation;
 
+import('plugins.generic.thoth.classes.factories.ThothPublicationCatalogPath');
+
 class ThothLocationFactory
 {
     public function createFromPublicationFormat($publicationFormat, $fileId = null)
@@ -25,13 +27,15 @@ class ThothLocationFactory
         $submission = DAORegistry::getDAO('SubmissionDAO')->getById($publication->getData('submissionId'));
         $context = Application::getContextDAO()->getById($submission->getData('contextId'));
 
+        $bookPath = ThothPublicationCatalogPath::forPublication($submission, $publication);
+
         $landingPage = $request->getDispatcher()->url(
             $request,
             ROUTE_PAGE,
             $context->getPath(),
             'catalog',
             'book',
-            [$submission->getBestId()]
+            $bookPath
         );
         $fullTextUrl = $fileId ?
             $request->getDispatcher()->url(
@@ -40,7 +44,7 @@ class ThothLocationFactory
                 $context->getPath(),
                 'catalog',
                 'view',
-                [$submission->getBestId(), $publicationFormat->getBestId(), $fileId]
+                [...$bookPath, $publicationFormat->getBestId(), $fileId]
             ) : $publicationFormat->getRemoteUrl();
 
         $locationData = [

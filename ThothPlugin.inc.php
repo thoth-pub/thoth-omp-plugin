@@ -21,11 +21,9 @@ require_once(__DIR__ . '/vendor/autoload.php');
 import('lib.pkp.classes.plugins.GenericPlugin');
 import('plugins.generic.thoth.classes.api.ThothEndpoint');
 import('plugins.generic.thoth.classes.components.forms.config.CatalogEntryFormConfig');
-import('plugins.generic.thoth.classes.components.forms.config.PublishFormConfig');
 import('plugins.generic.thoth.classes.formModifiers.AuthorFormModifier');
 import('plugins.generic.thoth.classes.formModifiers.PublicationFormatFormModifier');
 import('plugins.generic.thoth.classes.listeners.PublicationEditListener');
-import('plugins.generic.thoth.classes.listeners.PublicationPublishListener');
 import('plugins.generic.thoth.classes.notification.ThothNotification');
 import('plugins.generic.thoth.classes.schema.ThothSchema');
 import('plugins.generic.thoth.classes.services.ThothCatalogFilesCacheService');
@@ -166,8 +164,6 @@ class ThothPlugin extends GenericPlugin
 
     public function addFormConfig()
     {
-        $publishFormConfig = new PublishFormConfig();
-        HookRegistry::register('Form::config::before', [$publishFormConfig, 'addConfig']);
 
         $catalogEntryFormConfig = new CatalogEntryFormConfig();
         HookRegistry::register('Form::config::before', [$catalogEntryFormConfig, 'addConfig']);
@@ -293,9 +289,6 @@ class ThothPlugin extends GenericPlugin
 
     public function addListeners()
     {
-        $publicationPublishListener = new PublicationPublishListener();
-        HookRegistry::register('Publication::validatePublish', [$publicationPublishListener, 'validate']);
-        HookRegistry::register('Publication::publish', [$publicationPublishListener, 'registerThothBook']);
 
         $publicationEditListener = new PublicationEditListener();
         HookRegistry::register('Publication::edit', [$publicationEditListener, 'updateThothBook']);
