@@ -60,6 +60,10 @@ class ThothEndpointTest extends PKPTestCase
                 self::assertStringStartsWith('/{contextPath}/api/{version}/submissions/', $definition['pattern']);
             }
         }
+        $registrationRoute = array_values(array_filter($endpoints['PUT'], static function ($route) {
+            return $route['handler'][1] === 'register';
+        }));
+        self::assertSame([Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT], $registrationRoute[0]['roles']);
         $linkRoute = array_values(array_filter(
             $endpoints['PUT'],
             static function ($route): bool {
@@ -70,7 +74,7 @@ class ThothEndpointTest extends PKPTestCase
         self::assertSame([Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER], $linkRoute[0]['roles']);
         self::assertStringEndsWith('/linkThothWork', $linkRoute[0]['pattern']);
         sort($routeNames);
-        self::assertSame(['getWorkStatus', 'linkWork', 'synchronize', 'unlinkWork', 'uploadFeatureVideo'], $routeNames);
+        self::assertSame(['getWorkStatus', 'linkWork', 'register', 'synchronize', 'unlinkWork', 'uploadFeatureVideo'], $routeNames);
         foreach ($routeNames as $routeName) {
             self::assertContains($routeName, $handler->requiresSubmissionAccess);
         }
@@ -100,7 +104,7 @@ class ThothEndpointTest extends PKPTestCase
      */
     public function testWriteActionsAllowAssignedUserWithPermissionToChangeMetadata(string $action): void
     {
-        $repository = $this->mockSubmissionRepository(true, $action === 'register' ? 'registered-work' : null);
+        $repository = $this->mockSubmissionRepository(true, null);
         $repository->expects($this->never())->method('edit');
 
         $response = $this->callWriteAction($action, [Role::ROLE_ID_ASSISTANT]);
@@ -128,6 +132,30 @@ class ThothEndpointTest extends PKPTestCase
         self::assertSame('api.submissions.403.userCantEdit', json_decode((string) $response->getBody(), true)['error']);
     }
 
+    public function testRegistrationRequiresProductionAccessForAnAssistant(): void
+    {
+        $this->mockSubmissionRepository(false, 'existing-work');
+        $response = $this->callWriteAction('register', [Role::ROLE_ID_ASSISTANT], []);
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertSame(
+            'user.authorization.accessibleWorkflowStage',
+            json_decode((string) $response->getBody(), true)['error']
+        );
+    }
+
+    public function testRegistrationAllowsManagerWithoutStageAssignment(): void
+    {
+        $this->mockSubmissionRepository(false, 'existing-work');
+        $response = $this->callWriteAction('register', [Role::ROLE_ID_MANAGER], []);
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertSame(
+            'plugins.generic.thoth.api.403.alreadyRegistered',
+            json_decode((string) $response->getBody(), true)['error']
+        );
+    }
+
     public function testWriteActionsAllowManagerWithoutStageAssignment(): void
     {
         $this->mockSubmissionRepository(true, null);
@@ -152,7 +180,6 @@ class ThothEndpointTest extends PKPTestCase
     public static function writeActions(): array
     {
         return [
-            'register' => ['register'],
             'unlink work' => ['unlinkWork'],
             'upload feature video' => ['uploadFeatureVideo'],
         ];

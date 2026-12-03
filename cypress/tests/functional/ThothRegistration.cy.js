@@ -22,7 +22,7 @@ describe('Thoth book registration', function () {
 
 			// Confirm registration with the disposable publisher's imprint.
 			// PKP submits forms as POST with a method override for the PUT endpoint.
-			cy.intercept('POST', `**/api/v1/_submissions/${this.book.submissionId}/register`).as('register');
+			cy.intercept('POST', `**/api/v1/submissions/${this.book.submissionId}/register`).as('register');
 			cy.get('.pkpPublication__thoth').contains('a', /^\s*Register\s*$/).click();
 			cy.get('.pkpWorkflow__thothRegisterModal form').should('be.visible').within(() => {
 				cy.contains('Please note that these titles are being marked as "Forthcoming" in Thoth').should('be.visible');
@@ -140,7 +140,7 @@ describe('Thoth book registration', function () {
 			cy.visit(`/index.php/publicknowledge/workflow/access/${book.submissionId}`);
 			cy.get('#publication-button').click();
 			cy.get('.pkpPublication').should('be.visible');
-			cy.intercept('POST', `**/api/v1/_submissions/${book.submissionId}/register`).as('register');
+			cy.intercept('POST', `**/api/v1/submissions/${book.submissionId}/register`).as('register');
 			cy.get('.pkpPublication__thoth').contains('a', /^\s*Register\s*$/).click();
 			cy.get('.pkpWorkflow__thothRegisterModal form').should('be.visible').within(() => {
 				cy.contains('Please note that these titles are being marked as "Forthcoming" in Thoth')

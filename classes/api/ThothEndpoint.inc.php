@@ -26,6 +26,7 @@ use PKP\security\Role;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use ThothApi\Exception\QueryException;
 
+import('plugins.generic.thoth.classes.api.ThothRegistrationPolicy');
 import('plugins.generic.thoth.classes.facades.ThothService');
 import('plugins.generic.thoth.classes.facades.ThothRepo');
 import('plugins.generic.thoth.classes.exceptions.MetadataSynchronizationException');
@@ -39,7 +40,7 @@ class ThothEndpoint
 {
     /** @var string[] Routes that act on one submission and need the core SubmissionAccessPolicy */
     public const SUBMISSION_ACCESS_ROUTES = [
-        'getWorkStatus', 'unlinkWork', 'synchronize', 'uploadFeatureVideo', 'linkWork',
+        'getWorkStatus', 'unlinkWork', 'synchronize', 'uploadFeatureVideo', 'linkWork', 'register',
     ];
 
     /** @var string[] Routes that edit one publication and need the core PublicationWritePolicy */
@@ -85,6 +86,12 @@ class ThothEndpoint
             Role::ROLE_ID_MANAGER,
             Role::ROLE_ID_SUB_EDITOR,
             Role::ROLE_ID_ASSISTANT,
+        ];
+
+        $endpoints['PUT'][] = [
+            'pattern' => "{$rootPattern}/{submissionId:\d+}/register",
+            'handler' => [$this, 'register'],
+            'roles' => ThothRegistrationPolicy::ROLES,
         ];
 
         $endpoints['GET'][] = [
@@ -134,7 +141,7 @@ class ThothEndpoint
         $submission = Repo::submission()->get($submissionId);
         $params = $slimRequest->getParsedBody();
 
-        $thothImprintId = $params['thothImprintId'];
+        $thothImprintId = $params['thothImprintId'] ?? null;
         if (!$thothImprintId) {
             return $response->withStatus(400)->withJson(
                 ['thothImprintId' => [__('plugins.generic.thoth.imprint.required')]]
@@ -154,8 +161,11 @@ class ThothEndpoint
             return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
         }
 
-        if (!$this->canEditPublication($request, $submission)) {
-            return $response->withStatus(403)->withJsonError('api.submissions.403.userCantEdit');
+        $registrationPolicy = new ThothRegistrationPolicy();
+        $authorizedContext = $request->getRouter()->getHandler()->getAuthorizedContext();
+        $registrationPolicy->setAuthorizedContext($authorizedContext);
+        if ($registrationPolicy->effect() !== AuthorizationPolicy::AUTHORIZATION_PERMIT) {
+            return $response->withStatus(403)->withJsonError('user.authorization.accessibleWorkflowStage');
         }
 
         if ($submission->getData('thothWorkId')) {
