@@ -27,11 +27,22 @@ Esto es necesario para almacenar el token de acceso personal de Thoth cifrado en
 ## Instalación
 
 1. En la [página de lanzamientos](https://github.com/thoth-pub/thoth-omp-plugin/releases), descargue el paquete de
-   instalación (`thoth.tar.gz`) compatible con su versión de OMP.
+   instalación para la versión de OMP indicada en el título del lanzamiento. El archivo se llama
+   `thoth-omp-3.x.tar.gz` (donde `3.x` corresponde a la serie de OMP) o `thoth.tar.gz`.
 
-2. Acceda al área de administración de su sitio OMP a través del Dashboard. Navegue a `Configuración` > `Sitio web` > `Plugins` > `Subir un nuevo plugin` y seleccione el archivo `thoth.tar.gz`.
+2. Acceda al área de administración de su sitio OMP a través del Dashboard. Navegue a `Configuración` > `Sitio web` > `Plugins` > `Subir un nuevo plugin` y seleccione el archivo descargado.
 
 3. Haga clic en 'Guardar' para instalar el plugin.
+
+## Actualización
+
+1. Como administrador del sitio, descargue el paquete para su versión de OMP siguiendo los pasos anteriores.
+2. Vaya a **Configuración → Sitio web → Plugins → Módulos instalados**. Abra las acciones de Thoth y seleccione
+   **Actualizar**. En **Actualizar módulo**, suba el paquete y guarde los cambios.
+3. Compruebe la versión en la confirmación de la actualización y verifique que se conserve la configuración de Thoth.
+
+Si actualiza desde una versión `0.x`, las series más recientes registran los nuevos libros en Thoth como
+**Forthcoming**.
 
 ## Uso
 
