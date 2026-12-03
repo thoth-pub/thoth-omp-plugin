@@ -99,6 +99,23 @@ class RegisterForm extends FormComponent
         ]));
     }
 
+    public function setPublicationVersions(int $publicationId, array $options): void
+    {
+        if (count($options) > 1) {
+            $nextField = $this->getField('thothImprintId') ?? $this->fields[0];
+            $this->addField(new FieldSelect('publicationId', [
+                'label' => __('plugins.generic.thoth.register.publicationVersion'),
+                'description' => __('plugins.generic.thoth.register.publicationVersion.description'),
+                'options' => $options,
+                'required' => true,
+                'groupId' => 'default',
+                'value' => $publicationId,
+            ]), [FIELD_POSITION_BEFORE, $nextField->name]);
+        } elseif (!isset($this->hiddenFields['workId'])) {
+            $this->addHiddenField('publicationId', $publicationId);
+        }
+    }
+
     private function addValidationResult(array $errors, ?array $candidate): void
     {
         $page = ['id' => 'default'];

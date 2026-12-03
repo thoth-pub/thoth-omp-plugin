@@ -67,6 +67,9 @@ class OmpBookMetadataSourceTest extends PKPTestCase
                     ->with('contextId')
                     ->andReturn(99)
                     ->shouldReceive('getData')
+                    ->with('currentPublicationId')
+                    ->andReturn(3)
+                    ->shouldReceive('getData')
                     ->with('locale')
                     ->andReturn('en')
                     ->shouldReceive('_getContextLicenseFieldValue')
@@ -114,6 +117,8 @@ class OmpBookMetadataSourceTest extends PKPTestCase
         $mockPublication = Mockery::mock(\APP\publication\Publication::class)
             ->shouldReceive('getData')
             ->with('submissionId')
+            ->andReturn(3)
+            ->shouldReceive('getId')
             ->andReturn(3)
             ->shouldReceive('getData')
             ->with('datePublished')
@@ -338,6 +343,7 @@ class OmpBookMetadataSourceTest extends PKPTestCase
         );
         $publication = $this->createMock(\APP\publication\Publication::class);
         $publication->method('getData')->willReturnMap([['submissionId', null, 3]]);
+        $publication->method('getId')->willReturn(3);
         $book = (new ThothBookFactory())->createFromPublication($publication, $source->getBookContext($publication));
 
         $this->assertSame('https://doi.org/10.12345/123456789', $book->getDoi());

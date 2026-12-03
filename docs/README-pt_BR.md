@@ -51,6 +51,7 @@ Após habilitar o plugin, vá nas configurações do plugin e preencha:
 ### Registro de Monografias
 
 Na aba **Publicação**, use **Registrar** ao lado do status da Thoth para enviar os metadados antes ou depois de publicar no OMP.
+Se a submissão tiver várias versões de publicação, escolha no formulário de registro a versão que será enviada.
 
 <img src="/docs/images/register_button.png" alt="Botão de registro no fluxo de trabalho de publicação" width="700">
 <img src="/docs/images/register_modal.png" alt="Modal de registro com seleção de selo" width="700">

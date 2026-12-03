@@ -5,6 +5,7 @@
   "common.loading",
   "common.selectAll",
   "common.selectNone",
+  "common.unknownError",
   "common.view",
   "list.viewLess",
   "list.viewMore",

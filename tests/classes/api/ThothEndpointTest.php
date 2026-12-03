@@ -51,7 +51,7 @@ class ThothEndpointTest extends PKPTestCase
 
     protected function getMockedContainerKeys(): array
     {
-        return [...parent::getMockedContainerKeys(), \APP\submission\Repository::class];
+        return [...parent::getMockedContainerKeys(), \APP\submission\Repository::class, \APP\publication\Repository::class];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('registrationFailures')]
@@ -60,12 +60,19 @@ class ThothEndpointTest extends PKPTestCase
         int $expectedStatus,
         string $expectedMessage,
         bool $disableNotification = false,
-        string $bookTitle = ''
+        string $bookTitle = '',
+        ?int $publicationId = null
     ): void {
         $publication = new \APP\publication\Publication();
         $publication->setData('title', $bookTitle);
         $submission = $this->createMock(\APP\submission\Submission::class);
-        $submission->method('getCurrentPublication')->willReturn($publication);
+        $submission->method('getCurrentPublication')->willReturn($publicationId === null
+            ? $publication : new Publication());
+        if ($publicationId !== null) {
+            $publications = $this->createMock(\APP\publication\Repository::class);
+            $publications->expects($this->once())->method('get')->with($publicationId, 123)->willReturn($publication);
+            app()->instance(\APP\publication\Repository::class, $publications);
+        }
         $submission->method('getId')->willReturn(123);
         $repository = $this->createMock(\APP\submission\Repository::class);
         $repository->method('get')->with(123)->willReturn($submission);
@@ -77,6 +84,7 @@ class ThothEndpointTest extends PKPTestCase
             'thothImprintId' => 'imprint',
             'thothWorkType' => 'TEXTBOOK',
             'disableNotification' => $disableNotification,
+            ...($publicationId === null ? [] : ['publicationId' => $publicationId]),
         ]);
         $route = new \Illuminate\Routing\Route('PUT', '{submissionId}/register', fn () => null);
         $route->bind($input);
@@ -124,6 +132,41 @@ class ThothEndpointTest extends PKPTestCase
         self::assertSame($expected, $response->getData(true));
     }
 
+    public function testRegistrationRejectsAVersionOutsideTheSubmission(): void
+    {
+        $submission = new Submission();
+        $submission->setId(123);
+        $submissions = $this->createMock(\APP\submission\Repository::class);
+        $submissions->method('get')->with(123)->willReturn($submission);
+        app()->instance(\APP\submission\Repository::class, $submissions);
+        $publications = $this->createMock(\APP\publication\Repository::class);
+        $publications->expects($this->once())->method('get')->with(456, 123)->willReturn(null);
+        app()->instance(\APP\publication\Repository::class, $publications);
+        $request = $this->createMock(\APP\core\Request::class);
+        $request->method('getContext')->willReturn(new \APP\press\Press());
+        \PKP\core\Registry::set('request', $request);
+        $input = \Illuminate\Http\Request::create('/123/register', 'PUT', [
+            'thothImprintId' => 'imprint',
+            'publicationId' => 456,
+        ]);
+        $route = new \Illuminate\Routing\Route('PUT', '{submissionId}/register', fn () => null);
+        $route->bind($input);
+        $input->setRouteResolver(fn () => $route);
+        $unused = fn () => self::fail('The request must be rejected before accessing Thoth.');
+        $endpoint = new ThothEndpoint(
+            $unused,
+            $unused,
+            $unused,
+            $unused,
+            $unused,
+            $unused,
+            $unused,
+            $this->createMock(ThothNotification::class)
+        );
+
+        self::assertSame(404, $endpoint->register($input)->getStatusCode());
+    }
+
     public static function registrationFailures(): array
     {
         $duplicate = new QueryException(
@@ -136,6 +179,10 @@ class ThothEndpointTest extends PKPTestCase
         $duplicateMessage = 'This DOI is already registered in Thoth.';
         $connectionMessage = 'There was a problem connecting to Thoth. Please try again later.';
         return [
+            'duplicate DOI in the selected version' => [
+                $duplicate, 400, 'Error registering the book Revised edition: ' . $duplicateMessage, true,
+                'Revised edition', 456,
+            ],
             'duplicate book DOI' => [
                 $duplicate, 400, 'Error registering the book Research Methods: ' . $duplicateMessage, true,
                 'Research Methods',

@@ -219,10 +219,7 @@ function unlinkWork() {
 
 function openRegister() {
 	const {openSideModal} = useModal();
-	const sourceUrl = props.registerUrl.replace(
-		'__publicationId__',
-		props.selectedPublicationId,
-	);
+	const sourceUrl = props.registerUrl.replace('__publicationId__', props.selectedPublicationId);
 
 	openSideModal(
 		'LegacyAjax',

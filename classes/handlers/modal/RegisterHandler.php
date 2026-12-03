@@ -148,12 +148,29 @@ class RegisterHandler extends Handler
             $candidate['description'] = $templateMgr->fetch($plugin->getTemplateResource('thoth/linkWorkDetails.tpl'));
         }
         $registerForm = new RegisterForm($publicationApiUrl, $imprints, $workType, $errors, $candidate);
+        $versionOptions = [];
+        foreach ($this->submission->getData('publications') as $version) {
+            $versionOptions[] = [
+                'value' => $version->getId(),
+                'label' => __('plugins.generic.thoth.register.publicationVersion.option', ['version' => $version->getData('version')]),
+            ];
+        }
+        $registerForm->setPublicationVersions($this->publication->getId(), $versionOptions);
+        $formConfig = $registerForm->getConfig();
+        if ($request->getUserVar('formConfig')) {
+            return new JSONMessage(true, $formConfig);
+        }
 
-        $settingsData = [
-            'components' => [
-                'register' => $registerForm->getConfig(),
-            ],
-        ];
+        $versionUrl = $request->getDispatcher()->url(
+            $request,
+            PKPApplication::ROUTE_PAGE,
+            $submissionContext->getPath(),
+            'thoth',
+            'register',
+            null,
+            ['submissionId' => $this->submission->getId()]
+        );
+        $settingsData = ['components' => ['register' => ['initialForm' => $formConfig, 'versionUrl' => $versionUrl]]];
 
         $templateMgr->assign('registerData', $settingsData);
 

@@ -9,6 +9,7 @@
  */
 
 import ThothSection from './Components/ThothSection.vue';
+import ThothRegisterForm from './Components/ThothRegisterForm.vue';
 import ThothListPanel from './Components/ThothListPanel.vue';
 import FeatureVideoForm from './Components/FeatureVideoForm.vue';
 import {
@@ -18,6 +19,7 @@ import {
 import './thoth.css';
 
 pkp.registry.registerComponent('ThothSection', ThothSection);
+pkp.registry.registerComponent('ThothRegisterForm', ThothRegisterForm);
 pkp.registry.registerComponent('ThothListPanel', ThothListPanel);
 pkp.registry.registerComponent('FeatureVideoForm', FeatureVideoForm);
 
