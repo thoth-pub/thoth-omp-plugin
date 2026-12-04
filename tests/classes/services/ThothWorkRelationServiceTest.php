@@ -15,6 +15,7 @@ require_once(__DIR__ . '/../../../autoload.php');
  * @brief Test class for the ThothWorkRelationService class
  */
 
+use ThothApi\Exception\QueryException;
 use ThothApi\GraphQL\Client as ThothClient;
 use ThothApi\GraphQL\Enums\WorkStatus;
 use ThothApi\GraphQL\Enums\WorkType;
@@ -30,6 +31,7 @@ import('plugins.generic.thoth.classes.repositories.ThothChapterRepository');
 import('plugins.generic.thoth.classes.services.ThothChapterService');
 import('plugins.generic.thoth.classes.services.ThothWorkRelationService');
 import('plugins.generic.thoth.classes.exceptions.MetadataSynchronizationException');
+import('plugins.generic.thoth.classes.exceptions.ThothChapterCleanupException');
 
 class ThothWorkRelationServiceTest extends PKPTestCase
 {
@@ -146,6 +148,93 @@ class ThothWorkRelationServiceTest extends PKPTestCase
 
         $this->assertTrue($deletionsSkipped);
         $this->assertSame([5, 1], $editedOrdinals);
+    }
+
+    public function testFailedChapterRelationCanBeRetried(): void
+    {
+        $chapter = $this->createChapter(0, 'New chapter');
+        $work = new ThothWork(['doi' => '10.1234/new']);
+        $created = false;
+        $associated = false;
+        $failedRelation = new QueryException(['message' => 'Relation rejected']);
+
+        $chapterService = $this->createMock(ThothChapterService::class);
+        $chapterService->method('getDesiredWork')->willReturn($work);
+        $chapterService->expects($this->exactly(2))->method('register')->willReturnCallback(
+            function ($chapter, $imprint, $desiredWork, $onChapterCreated = null) use (&$created): string {
+                self::assertFalse($created, 'The first work still owns this DOI');
+                $created = true;
+                if ($onChapterCreated !== null) {
+                    $onChapterCreated('new-work-id');
+                }
+                $chapter->setData('thothChapterId', 'new-work-id');
+                return 'new-work-id';
+            }
+        );
+        $chapterService->expects($this->once())->method('delete')->with('new-work-id')->willReturnCallback(
+            function () use (&$created): void {
+                $created = false;
+            }
+        );
+        $repository = $this->getMockBuilder(ThothWorkRelationRepository::class)
+            ->setConstructorArgs([$this->createMock(ThothClient::class)])
+            ->setMethods(['add'])
+            ->getMock();
+        $repository->expects($this->exactly(2))->method('add')->willReturnCallback(
+            function ($relation) use (&$associated, $failedRelation): string {
+                self::assertSame('new-work-id', $relation->getRelatedWorkId());
+                self::assertSame('book-id', $relation->getRelatorWorkId());
+                static $attempt = 0;
+                if (++$attempt === 1) {
+                    throw $failedRelation;
+                }
+                $associated = true;
+                return 'relation-id';
+            }
+        );
+        $service = new ThothWorkRelationService($repository, $chapterService);
+
+        try {
+            $service->update([$chapter], 'book-id', 'imprint-id', []);
+            self::fail('The relation error must reach the caller');
+        } catch (QueryException $exception) {
+            self::assertSame($failedRelation, $exception);
+        }
+        self::assertFalse($created);
+        self::assertNull($chapter->getData('thothChapterId'));
+        $service->update([$chapter], 'book-id', 'imprint-id', []);
+        self::assertTrue($associated);
+    }
+
+    public function testFailedCleanupIdentifiesTheChapterThatNeedsRecovery(): void
+    {
+        $chapter = $this->createChapter(0, 'New chapter');
+        $work = new ThothWork(['doi' => '10.1234/new']);
+        $relationError = new QueryException(['message' => 'Relation rejected']);
+        $chapterService = $this->createMock(ThothChapterService::class);
+        $chapterService->method('getDesiredWork')->willReturn($work);
+        $chapterService->method('register')->willReturnCallback(
+            function ($chapter, $imprint, $desiredWork, callable $onChapterCreated): string {
+                $onChapterCreated('unlinked-chapter-id');
+                return 'unlinked-chapter-id';
+            }
+        );
+        $chapterService->expects($this->once())->method('delete')->with('unlinked-chapter-id')
+            ->willThrowException(new QueryException(['message' => 'Deletion rejected']));
+        $repository = $this->getMockBuilder(ThothWorkRelationRepository::class)
+            ->setConstructorArgs([$this->createMock(ThothClient::class)])
+            ->setMethods(['add'])
+            ->getMock();
+        $repository->method('add')->willThrowException($relationError);
+        $service = new ThothWorkRelationService($repository, $chapterService);
+
+        try {
+            $service->update([$chapter], 'book-id', 'imprint-id', []);
+            self::fail('The cleanup error must reach the caller');
+        } catch (ThothChapterCleanupException $exception) {
+            self::assertStringContainsString('unlinked-chapter-id', $exception->getMessage());
+            self::assertSame($relationError, $exception->getPrevious());
+        }
     }
 
     public function testUpdateRejectsAmbiguousDoiMatches()
