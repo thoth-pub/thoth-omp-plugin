@@ -2,7 +2,7 @@
 
 namespace APP\plugins\generic\thoth\tests\classes\handlers\fileUpload;
 
-require_once(__DIR__ . '/../../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../../autoload.php');
 
 use APP\plugins\generic\thoth\classes\handlers\fileUpload\UploadThothFileHandler;
 use PKP\core\PKPRequest;

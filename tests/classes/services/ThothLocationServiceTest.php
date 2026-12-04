@@ -16,7 +16,7 @@
 
 namespace APP\plugins\generic\thoth\tests\classes\services;
 
-require_once __DIR__ . '/../../../vendor/autoload.php';
+require_once __DIR__ . '/../../../autoload.php';
 
 use APP\plugins\generic\thoth\classes\factories\ThothLocationFactory;
 use APP\plugins\generic\thoth\classes\repositories\ThothLocationRepository;

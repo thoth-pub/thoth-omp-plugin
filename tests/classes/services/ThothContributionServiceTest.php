@@ -33,7 +33,7 @@ use ThothApi\GraphQL\Enums\ContributionType;
 use ThothApi\GraphQL\Inputs\PatchContribution as ThothContribution;
 use ThothApi\GraphQL\Inputs\PatchContributor as ThothContributor;
 
-require_once __DIR__ . '/../../../vendor/autoload.php';
+require_once __DIR__ . '/../../../autoload.php';
 
 class ThothContributionServiceTest extends PKPTestCase
 {

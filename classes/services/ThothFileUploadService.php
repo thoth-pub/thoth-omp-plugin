@@ -16,12 +16,20 @@
 
 namespace APP\plugins\generic\thoth\classes\services;
 
-use APP\core\Application;
 use APP\plugins\generic\thoth\classes\security\ThothApiUrlValidator;
 use Exception;
+use PKP\config\Config;
+use ThothOmp\Vendor\GuzzleHttp\Client;
 
 class ThothFileUploadService
 {
+    private ?Client $httpClient = null;
+
+    public function __construct(?Client $httpClient = null)
+    {
+        $this->httpClient = $httpClient;
+    }
+
     public function upload($fileUploadResponse, string $filePath, $fileUploadRepository)
     {
         $uploadUrl = $fileUploadResponse->getUploadUrl();
@@ -52,7 +60,12 @@ class ThothFileUploadService
 
     protected function getHttpClient()
     {
-        return Application::get()->getHttpClient();
+        return $this->httpClient ??= new Client([
+            'proxy' => [
+                'http' => Config::getVar('proxy', 'http_proxy', null),
+                'https' => Config::getVar('proxy', 'https_proxy', null),
+            ],
+        ]);
     }
 
     protected function isSafeUploadUrl(string $url): bool

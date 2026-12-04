@@ -20,7 +20,6 @@ namespace APP\plugins\generic\thoth;
 
 use APP\plugins\generic\thoth\classes\security\ThothApiUrlValidator;
 use APP\template\TemplateManager;
-use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use PKP\form\Form;
@@ -29,8 +28,9 @@ use PKP\form\validation\FormValidatorCustom;
 use PKP\form\validation\FormValidatorPost;
 use ThothApi\Exception\QueryException;
 use ThothApi\GraphQL\Client;
+use ThothOmp\Vendor\GuzzleHttp\Exception\GuzzleException;
 
-require_once(dirname(__FILE__) . '/vendor/autoload.php');
+require_once(dirname(__FILE__) . '/autoload.php');
 
 class ThothSettingsForm extends Form
 {

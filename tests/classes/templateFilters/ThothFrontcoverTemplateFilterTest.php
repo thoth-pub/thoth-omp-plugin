@@ -21,7 +21,7 @@ namespace APP\plugins\generic\thoth\tests\classes\templateFilters;
 use APP\plugins\generic\thoth\classes\templateFilters\ThothFrontcoverTemplateFilter;
 use PKP\tests\PKPTestCase;
 
-require_once __DIR__ . '/../../../vendor/autoload.php';
+require_once __DIR__ . '/../../../autoload.php';
 
 class ThothFrontcoverTemplateFilterTest extends PKPTestCase
 {

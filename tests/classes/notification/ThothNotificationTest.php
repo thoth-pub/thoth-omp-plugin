@@ -21,7 +21,7 @@ use PKP\notification\Notification;
 use PKP\tests\PKPTestCase;
 use ThothApi\Exception\QueryException;
 
-require_once __DIR__ . '/../../../vendor/autoload.php';
+require_once __DIR__ . '/../../../autoload.php';
 require_once __DIR__ . '/../../../classes/notification/ThothNotification.php';
 
 class ThothNotificationTest extends PKPTestCase
