@@ -14,12 +14,12 @@
  * @brief Test class for the ThothTitleRepository class
  */
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 
-use GuzzleHttp\Handler\MockHandler;
-use GuzzleHttp\HandlerStack;
-use GuzzleHttp\Middleware;
-use GuzzleHttp\Psr7\Response;
+use ThothOmp\Vendor\GuzzleHttp\Handler\MockHandler;
+use ThothOmp\Vendor\GuzzleHttp\HandlerStack;
+use ThothOmp\Vendor\GuzzleHttp\Middleware;
+use ThothOmp\Vendor\GuzzleHttp\Psr7\Response;
 use ThothApi\GraphQL\Client as ThothClient;
 use ThothApi\GraphQL\Enums\MarkupFormat;
 use ThothApi\GraphQL\Inputs\NewTitle;
