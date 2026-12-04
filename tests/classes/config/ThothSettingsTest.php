@@ -61,9 +61,16 @@ class ThothSettingsTest extends PKPTestCase
                 $this->settings = $settings;
             }
 
-            public function getSetting($contextId, $pluginName, $settingName)
+            public function retrieve($sql, $bindings, $callHooks)
             {
-                return $this->settings[$settingName] ?? null;
+                foreach ($this->settings as $name => $value) {
+                    yield (object) ['setting_name' => $name, 'setting_value' => $value, 'setting_type' => null];
+                }
+            }
+
+            public function convertFromDB($value, $type)
+            {
+                return $value;
             }
         };
     }
