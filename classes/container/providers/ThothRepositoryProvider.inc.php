@@ -13,7 +13,7 @@
  * @brief Utility class to package all plugin container bindings for repositories
  */
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 
 import('plugins.generic.thoth.classes.container.providers.ContainerProvider');
 import('plugins.generic.thoth.classes.config.ThothSettings');

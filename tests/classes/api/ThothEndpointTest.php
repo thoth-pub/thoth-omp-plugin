@@ -14,7 +14,7 @@
  * @brief Test class for the ThothEndpoint class
  */
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 
 import('lib.pkp.tests.PKPTestCase');
 import('lib.pkp.api.v1.submissions.PKPSubmissionHandler');

@@ -8,7 +8,7 @@
  * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
  */
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 require_once(__DIR__ . '/../../../classes/services/ThothSubjectClassifier.inc.php');
 
 use PHPUnit\Framework\TestCase;

@@ -16,7 +16,7 @@
  * @brief Plugin for integration with Thoth for communication and synchronization of book data between the two platforms
  */
 
-require_once(__DIR__ . '/vendor/autoload.php');
+require_once(__DIR__ . '/autoload.php');
 
 import('lib.pkp.classes.plugins.GenericPlugin');
 import('plugins.generic.thoth.classes.api.ThothEndpoint');

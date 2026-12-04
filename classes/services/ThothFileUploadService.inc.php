@@ -14,10 +14,19 @@
  * @brief Shared service for sending files to Thoth presigned upload URLs.
  */
 
+use ThothOmp\Vendor\GuzzleHttp\Client;
+
 import('plugins.generic.thoth.classes.security.ThothApiUrlValidator');
 
 class ThothFileUploadService
 {
+    private ?Client $httpClient = null;
+
+    public function __construct(?Client $httpClient = null)
+    {
+        $this->httpClient = $httpClient;
+    }
+
     public function upload($fileUploadResponse, string $filePath, $fileUploadRepository)
     {
         $uploadUrl = $fileUploadResponse->getUploadUrl();
@@ -48,7 +57,12 @@ class ThothFileUploadService
 
     protected function getHttpClient()
     {
-        return Application::get()->getHttpClient();
+        return $this->httpClient ??= new Client([
+            'proxy' => [
+                'http' => Config::getVar('proxy', 'http_proxy', null),
+                'https' => Config::getVar('proxy', 'https_proxy', null),
+            ],
+        ]);
     }
 
     protected function isSafeUploadUrl($url)

@@ -61,16 +61,18 @@
 					{foreach from=$submissionComponents item=submissionComponent}
 						{fbvElement
 							type="radio"
-							id=$submissionComponent.id
+							id="thoth-upload-{$submissionComponent.id}"
 							name="submissionComponentId"
 							value=$submissionComponent.id
-							checked=false
+							checked=$submissionComponent.selected
 							label=$submissionComponent.label
 							translate=false
 						}
 					{/foreach}
 				{/fbvFormSection}
 			{/fbvFormArea}
+		{else}
+			<input type="hidden" name="submissionComponentId" value="{$submissionComponentId|escape}" />
 		{/if}
 
 		{fbvFormButtons id="uploadThothPublicationFileFormSubmit" submitText="common.save"}
