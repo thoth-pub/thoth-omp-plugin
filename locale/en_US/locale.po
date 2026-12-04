@@ -31,6 +31,9 @@ msgstr "Could not connect to the custom Thoth API URL. Please verify the URL is 
 msgid "plugins.generic.thoth.settings.token"
 msgstr "Personal access token"
 
+msgid "plugins.generic.thoth.settings.savedToken"
+msgstr "A token is saved. Leave this field blank to keep it. Enter a token when changing the API endpoint."
+
 msgid "plugins.generic.thoth.settings.invalidCredentials"
 msgstr "Invalid personal access token"
 
