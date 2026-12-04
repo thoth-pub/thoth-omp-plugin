@@ -3,6 +3,17 @@
         "biblys/isbn": "~3.0",
         "psr/http-message": "^1.0",
         "thoth-pub/thoth-client-php": "^2.0",
-        "guzzlehttp/guzzle": "^7.15.2"
+        "guzzlehttp/guzzle": "^7.17.1"
+    },
+    "scripts": {
+        "scope-php-dependencies": [
+            "@composer install --no-dev --no-plugins --no-scripts --no-interaction --prefer-dist --no-progress --working-dir=tools/php-scoper",
+            "@php tools/php-scoper/vendor/bin/php-scoper add-prefix --quiet --no-interaction --stop-on-failure --force --output-dir=vendor-scoped --config=tools/php-scoper/scoper.inc.php composer.json composer.lock vendor",
+            "@composer config --working-dir=vendor-scoped autoloader-suffix ThothOmpScoped",
+            "@composer dump-autoload --no-dev --no-plugins --no-scripts --optimize --working-dir=vendor-scoped",
+            "@php tools/php-scoper/isolate-autoload.php"
+        ],
+        "post-install-cmd": "@scope-php-dependencies",
+        "post-update-cmd": "@scope-php-dependencies"
     }
 }

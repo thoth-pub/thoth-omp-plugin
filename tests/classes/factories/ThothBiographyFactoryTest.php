@@ -2,7 +2,7 @@
 
 use PKP\tests\PKPTestCase;
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 
 import('plugins.generic.thoth.classes.factories.ThothBiographyFactory');
 

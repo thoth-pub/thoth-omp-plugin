@@ -30,6 +30,7 @@ import('plugins.generic.thoth.classes.api.ThothRegistrationPolicy');
 import('plugins.generic.thoth.classes.facades.ThothService');
 import('plugins.generic.thoth.classes.facades.ThothRepo');
 import('plugins.generic.thoth.classes.exceptions.MetadataSynchronizationException');
+import('plugins.generic.thoth.classes.exceptions.ThothChapterCleanupException');
 import('plugins.generic.thoth.classes.exceptions.ThothRegistrationException');
 import('plugins.generic.thoth.classes.notification.ThothNotification');
 import('plugins.generic.thoth.classes.services.ThothMeCacheService');
@@ -474,6 +475,14 @@ class ThothEndpoint
             return $response->withStatus(409)->withJsonError(
                 'plugins.generic.thoth.synchronize.ambiguousMetadata'
             );
+        } catch (ThothChapterCleanupException $exception) {
+            ThothErrorFormatter::log($exception, ['action' => __METHOD__]);
+            $message = ThothErrorFormatter::message('', $exception->getMessage(), true);
+            $this->handleNotification($request, $submission, false, false, $message);
+            return $response->withStatus(500)->withJson([
+                'error' => 'plugins.generic.thoth.connectionError',
+                'errorMessage' => $message,
+            ]);
         } catch (QueryException $exception) {
             $this->handleNotification($request, $submission, false, false, $exception);
             return $response->withStatus(500)->withJson([

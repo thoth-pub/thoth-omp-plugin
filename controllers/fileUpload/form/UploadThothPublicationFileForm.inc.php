@@ -29,6 +29,8 @@ require_once __DIR__ . '/../../../classes/notification/ThothErrorFormatter.inc.p
 
 class UploadThothPublicationFileForm extends Form
 {
+    private const BOOK_TARGET = 'book';
+
     public $contextId;
 
     public $publicationId;
@@ -80,6 +82,7 @@ class UploadThothPublicationFileForm extends Form
         }
 
         $this->_data = [
+            'submissionComponentId' => self::BOOK_TARGET,
             'missingDoiAlert' => !$this->hasDoi($publication),
         ];
     }
@@ -94,28 +97,48 @@ class UploadThothPublicationFileForm extends Form
         return !empty($submissionComponent->getStoredPubId('doi'));
     }
 
-    private function getPublicationOption($publication)
-    {
-        return $this->getSubmissionComponentOption(
-            $publication,
-            'plugins.generic.thoth.publicationFormat.thothFiles.component.publication'
-        );
-    }
-
-    private function getChapterOption($chapter)
-    {
-        return $this->getSubmissionComponentOption(
-            $chapter,
-            'plugins.generic.thoth.publicationFormat.thothFiles.component.chapter'
-        );
-    }
-
-    private function getSubmissionComponentOption($submissionComponent, $translationKey)
+    private function getPublicationOption($publication): array
     {
         return [
-            'id' => $submissionComponent->getId(),
-            'label' => __($translationKey, ['title' => $submissionComponent->getLocalizedTitle()]),
+            'id' => self::BOOK_TARGET,
+            'selected' => true,
+            'label' => __('plugins.generic.thoth.publicationFormat.thothFiles.component.publication', [
+                'title' => $publication->getLocalizedTitle(),
+            ]),
         ];
+    }
+
+    private function getChapterOption($chapter): array
+    {
+        return [
+            'id' => 'chapter-' . $chapter->getId(),
+            'selected' => false,
+            'label' => __('plugins.generic.thoth.publicationFormat.thothFiles.component.chapter', [
+                'title' => $chapter->getLocalizedTitle(),
+            ]),
+        ];
+    }
+
+    private function getSelectedChapter()
+    {
+        $target = $this->getData('submissionComponentId');
+        if ($target === self::BOOK_TARGET) {
+            return null;
+        }
+
+        if (!is_string($target) || !preg_match('/\Achapter-([1-9][0-9]*)\z/', $target, $matches)) {
+            throw new Exception(__('plugins.generic.thoth.fileUpload.error.invalidSubmissionComponent'));
+        }
+
+        $chapterId = filter_var($matches[1], FILTER_VALIDATE_INT);
+        $chapter = $chapterId === false
+            ? null
+            : DAORegistry::getDAO('ChapterDAO')->getChapter($chapterId, $this->publicationId);
+        if (!$chapter || !$this->hasDoi($chapter)) {
+            throw new Exception(__('plugins.generic.thoth.fileUpload.error.invalidSubmissionComponent'));
+        }
+
+        return $chapter;
     }
 
     public function fetch($request, $template = null, $display = false)
@@ -152,21 +175,19 @@ class UploadThothPublicationFileForm extends Form
         $mimeType = mime_content_type($temporaryFile->getfilePath());
         $sha256 = hash_file('sha256', $temporaryFile->getfilePath());
 
-        $submissionComponentId = (int) $this->getData('submissionComponentId');
         $thothWorkId = $this->thothWorkId;
-        $thothChapterId = null;
 
         try {
-            if ($submissionComponentId && $submissionComponentId !== $this->publicationId) {
-                $chapter = DAORegistry::getDAO('ChapterDAO')->getChapter($submissionComponentId, $this->publicationId);
-                if (!$chapter) {
-                    throw new Exception(__('plugins.generic.thoth.fileUpload.error.invalidSubmissionComponent'));
+            $chapter = $this->getSelectedChapter();
+            if ($chapter !== null) {
+                $chapterDoi = DoiFormatter::resolveUrl($chapter->getStoredPubId('doi'));
+                $thothChapter = ThothRepo::chapter()->getByDoi($chapterDoi);
+                $thothWorkId = is_object($thothChapter) ? $thothChapter->getWorkId() : $thothChapter;
+                if (!$thothWorkId) {
+                    throw new Exception(
+                        __('plugins.generic.thoth.fileUpload.error.chapterNotFoundInThoth', ['doi' => $chapterDoi])
+                    );
                 }
-
-                $thothChapterId = ThothRepo::chapter()->getByDoi(
-                    DoiFormatter::resolveUrl($chapter->getStoredPubId('doi'))
-                );
-                $thothWorkId = $thothChapterId;
             }
 
             $publicationFormat = DAORegistry::getDAO('PublicationFormatDAO')->getById(
@@ -187,7 +208,7 @@ class UploadThothPublicationFileForm extends Form
 
             if (is_null($thothPublicationId)) {
                 $newThothPublication->setWorkId($thothWorkId);
-                if ($thothChapterId) {
+                if ($chapter !== null) {
                     $newThothPublication->unsetIsbn();
                 }
                 $thothPublicationId = ThothRepo::publication()->add($newThothPublication);
@@ -257,14 +278,13 @@ class UploadThothPublicationFileForm extends Form
             $this->addError('representationId', __('plugins.generic.thoth.fileUpload.error.invalidPublicationFormat'));
         }
 
-        $submissionComponentId = (int) $this->getData('submissionComponentId');
-        if ($submissionComponentId && $submissionComponentId !== $this->publicationId) {
-            $chapter = DAORegistry::getDAO('ChapterDAO')->getChapter($submissionComponentId, $this->publicationId);
-            if (!$chapter) {
-                $this->addError('submissionComponentId', __('plugins.generic.thoth.fileUpload.error.invalidSubmissionComponent'));
-                return parent::validate($callHooks);
-            }
-
+        try {
+            $chapter = $this->getSelectedChapter();
+        } catch (Exception $exception) {
+            $this->addError('submissionComponentId', $exception->getMessage());
+            return parent::validate($callHooks);
+        }
+        if ($chapter !== null) {
             $chapterDoi = DoiFormatter::resolveUrl($chapter->getStoredPubId('doi'));
             try {
                 $thothChapter = ThothRepo::chapter()->getByDoi($chapterDoi);
