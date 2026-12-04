@@ -39,6 +39,9 @@ msgstr "Povezava z URL-jem API-ja Thoth po meri ni uspela. Preverite, ali je URL
 msgid "plugins.generic.thoth.settings.token"
 msgstr "Osebni dostopni žeton"
 
+msgid "plugins.generic.thoth.settings.savedToken"
+msgstr "Žeton je shranjen. Če ga želite obdržati, pustite polje prazno. Ob spremembi naslova API-ja vnesite žeton."
+
 msgid "plugins.generic.thoth.settings.invalidCredentials"
 msgstr "Neveljaven osebni dostopni žeton"
 
