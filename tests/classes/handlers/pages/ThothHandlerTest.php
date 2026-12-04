@@ -2,7 +2,7 @@
 
 namespace APP\plugins\generic\thoth\tests\classes\handlers\pages;
 
-require_once(__DIR__ . '/../../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../../autoload.php');
 
 use APP\plugins\generic\thoth\classes\handlers\pages\ThothHandler;
 use PKP\security\Role;

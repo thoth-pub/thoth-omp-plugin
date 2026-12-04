@@ -20,6 +20,7 @@ use APP\core\Application;
 use APP\facades\Repo;
 use APP\plugins\generic\thoth\classes\components\forms\FeatureVideoForm;
 use APP\plugins\generic\thoth\classes\exceptions\MetadataSynchronizationException;
+use APP\plugins\generic\thoth\classes\exceptions\ThothChapterCleanupException;
 use APP\plugins\generic\thoth\classes\exceptions\ThothChapterRegistrationException;
 use APP\plugins\generic\thoth\classes\notification\ThothErrorFormatter;
 use APP\plugins\generic\thoth\classes\notification\ThothNotification;
@@ -469,6 +470,11 @@ class ThothEndpoint implements HasAuthorizationPolicy
                 ['errorMessage' => __('plugins.generic.thoth.synchronize.ambiguousMetadata')],
                 Response::HTTP_CONFLICT
             );
+        } catch (ThothChapterCleanupException $exception) {
+            ThothErrorFormatter::log($exception, ['action' => __METHOD__]);
+            $message = ThothErrorFormatter::message('', $exception->getMessage(), true);
+            $this->handleNotification($request, $submission, false, false, $message);
+            return response()->json(['errorMessage' => $message], Response::HTTP_INTERNAL_SERVER_ERROR);
         } catch (QueryException $exception) {
             $this->handleNotification($request, $submission, false, false, $exception);
             return response()->json(

@@ -17,7 +17,9 @@
 namespace APP\plugins\generic\thoth\classes\services;
 
 use APP\plugins\generic\thoth\classes\exceptions\MetadataSynchronizationException;
+use APP\plugins\generic\thoth\classes\exceptions\ThothChapterCleanupException;
 use APP\plugins\generic\thoth\classes\exceptions\ThothChapterRegistrationException;
+use APP\plugins\generic\thoth\classes\notification\ThothErrorFormatter;
 use APP\plugins\generic\thoth\classes\repositories\ThothWorkRelationRepository;
 use PKP\db\DAORegistry;
 use ThothApi\Exception\QueryException;
@@ -157,23 +159,45 @@ class ThothWorkRelationService
             ) || $deletionsSkipped;
         }
 
-        foreach ($newChapters as $desiredChapter) {
-            $thothChapterId = $this->chapterService->register(
-                $desiredChapter['chapter'],
-                $thothImprintId,
-                $desiredChapter['work']
-            );
-            $relation = $this->repository->new([
-                'relatorWorkId' => $thothBookId,
-                'relatedWorkId' => $thothChapterId,
-                'relationType' => RelationType::HAS_CHILD,
-                'relationOrdinal' => $desiredChapter['ordinal'],
-            ]);
-            $this->repository->add($relation);
-        }
-
         foreach ($relationsToReorder as $match) {
             $this->editRelationOrdinal($match['relation'], $match['desired']['ordinal']);
+        }
+
+        foreach ($newChapters as $desiredChapter) {
+            $chapter = $desiredChapter['chapter'];
+            $previousChapterId = $chapter->getData('thothChapterId');
+            $createdChapterId = null;
+            try {
+                $thothChapterId = $this->chapterService->register(
+                    $chapter,
+                    $thothImprintId,
+                    $desiredChapter['work'],
+                    static function (string $workId) use (&$createdChapterId): void {
+                        $createdChapterId = $workId;
+                    }
+                );
+                $relation = $this->repository->new([
+                    'relatorWorkId' => $thothBookId,
+                    'relatedWorkId' => $thothChapterId,
+                    'relationType' => RelationType::HAS_CHILD,
+                    'relationOrdinal' => $desiredChapter['ordinal'],
+                ]);
+                $this->repository->add($relation);
+            } catch (Throwable $error) {
+                if ($createdChapterId !== null) {
+                    $chapter->setData('thothChapterId', $previousChapterId);
+                    try {
+                        $this->chapterService->delete($createdChapterId);
+                    } catch (Throwable $cleanupError) {
+                        ThothErrorFormatter::log(
+                            ThothErrorFormatter::message("Failed to remove Thoth chapter {$createdChapterId}", $cleanupError),
+                            ['action' => __METHOD__]
+                        );
+                        throw new ThothChapterCleanupException($createdChapterId, $error);
+                    }
+                }
+                throw $error;
+            }
         }
 
         return $deletionsSkipped;

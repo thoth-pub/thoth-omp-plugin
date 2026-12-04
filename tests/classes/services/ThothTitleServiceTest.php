@@ -8,7 +8,7 @@ use APP\plugins\generic\thoth\classes\services\ThothTitleService;
 use PKP\tests\PKPTestCase;
 use ThothApi\GraphQL\Client as ThothClient;
 
-require_once __DIR__ . '/../../../vendor/autoload.php';
+require_once __DIR__ . '/../../../autoload.php';
 
 class ThothTitleServiceTest extends PKPTestCase
 {

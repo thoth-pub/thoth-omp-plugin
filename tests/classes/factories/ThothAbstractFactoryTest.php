@@ -5,7 +5,7 @@ namespace APP\plugins\generic\thoth\tests\classes\factories;
 use APP\plugins\generic\thoth\classes\factories\ThothAbstractFactory;
 use PKP\tests\PKPTestCase;
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 
 class ThothAbstractFactoryTest extends PKPTestCase
 {

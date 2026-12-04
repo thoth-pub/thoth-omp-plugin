@@ -10,7 +10,7 @@
 
 namespace APP\plugins\generic\thoth\tests\classes\components\forms;
 
-require_once(__DIR__ . '/../../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../../autoload.php');
 
 use APP\plugins\generic\thoth\classes\components\forms\RegisterForm;
 use APP\plugins\generic\thoth\classes\components\forms\ThothValidationMessageFormatter;
