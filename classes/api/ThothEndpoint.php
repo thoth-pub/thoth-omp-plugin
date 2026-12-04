@@ -248,7 +248,6 @@ class ThothEndpoint implements HasAuthorizationPolicy
             return response()->json($failure, Response::HTTP_INTERNAL_SERVER_ERROR);
         }
 
-        $thothBookId = $registrationResult->getWorkId();
         $this->handleNotification(
             $request,
             $submission,
@@ -257,9 +256,6 @@ class ThothEndpoint implements HasAuthorizationPolicy
             null,
             $registrationResult->getWarnings()
         );
-
-        $thothWork = ($this->workRepository)()->get($thothBookId);
-        $thothWorkStatus = $thothWork->getWorkStatus();
 
         $submission = Repo::submission()->get($submission->getId());
 
@@ -277,7 +273,7 @@ class ThothEndpoint implements HasAuthorizationPolicy
             $genres,
             $userRoles
         );
-        $submissionProps['thothWorkStatus'] = $thothWorkStatus;
+        $submissionProps['thothWorkStatus'] = $registrationResult->getWorkStatus();
 
         return response()->json(
             $submissionProps,

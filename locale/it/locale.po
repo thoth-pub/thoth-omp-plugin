@@ -70,6 +70,9 @@ msgstr "Si √® verificato un problema durante la connessione a Thoth. Riprova pi√
 msgid "plugins.generic.thoth.status.unregistered"
 msgstr "Non registrato"
 
+msgid "plugins.generic.thoth.status.linkedStatusUnavailable"
+msgstr "Collegato. Stato non disponibile."
+
 msgid "plugins.generic.thoth.status.notFound"
 msgstr "Opera non trovata in Thoth"
 

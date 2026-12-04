@@ -24,16 +24,23 @@ use APP\plugins\generic\thoth\classes\api\ThothWriteAuthorization;
 use APP\plugins\generic\thoth\classes\exceptions\ThothChapterRegistrationException;
 use APP\plugins\generic\thoth\classes\exceptions\ThothRegistrationException;
 use APP\plugins\generic\thoth\classes\notification\ThothNotification;
+use APP\plugins\generic\thoth\classes\services\ThothBookRegistrationResult;
+use APP\plugins\generic\thoth\classes\services\ThothBookRegistrationService;
+use APP\plugins\generic\thoth\classes\services\ThothBookService;
 use APP\plugins\generic\thoth\classes\services\ThothMetadataSynchronizationService;
 use APP\plugins\generic\thoth\classes\services\ThothWorkLinkService;
 use APP\publication\Publication;
+use APP\submission\maps\Schema;
 use APP\submission\Submission;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\DB;
 use Mockery;
 use PKP\core\PKPBaseController;
 use PKP\core\PKPRequest;
+use PKP\core\Registry;
 use PKP\facades\Locale;
 use PKP\handler\APIHandler;
 use PKP\plugins\interfaces\HasAuthorizationPolicy;
@@ -41,6 +48,7 @@ use PKP\security\authorization\SubmissionAccessPolicy;
 use PKP\security\Role;
 use PKP\tests\PKPTestCase;
 use ThothApi\Exception\QueryException;
+use ThothApi\GraphQL\Enums\WorkStatus;
 
 class ThothEndpointTest extends PKPTestCase
 {
@@ -130,6 +138,76 @@ class ThothEndpointTest extends PKPTestCase
         }
         self::assertSame($expectedStatus, $response->getStatusCode());
         self::assertSame($expected, $response->getData(true));
+    }
+
+    public function testRegistrationReturnsTheSavedLinkWithoutReadingThothAgain(): void
+    {
+        $publication = new Publication();
+        $publication->setId(4);
+        $submission = new Submission();
+        $submission->setId(123);
+        $submission->setData('contextId', 1);
+        $submission->setData('currentPublicationId', 4);
+        $submission->setData('publications', [$publication]);
+        $submissions = $this->createStub(\APP\submission\Repository::class);
+        $submissions->method('get')->with(123)->willReturn($submission);
+        $map = $this->createStub(Schema::class);
+        $map->method('map')->willReturnCallback(
+            fn (Submission $current) => ['id' => $current->getId(), 'thothWorkId' => $current->getData('thothWorkId')]
+        );
+        $submissions->method('getSchemaMap')->willReturn($map);
+        app()->instance(\APP\submission\Repository::class, $submissions);
+
+        $request = $this->createStub(\APP\core\Request::class);
+        $request->method('getContext')->willReturn(new \APP\press\Press());
+        Registry::set('request', $request);
+        $bookService = $this->createStub(ThothBookService::class);
+        $bookService->method('validate')->willReturn([]);
+        $service = $this->createMock(ThothBookRegistrationService::class);
+        $service->expects($this->once())->method('register')->willReturnCallback(
+            function () use ($submission) {
+                $submission->setData('thothWorkId', 'registered-work');
+                return new ThothBookRegistrationResult('registered-work', WorkStatus::FORTHCOMING);
+            }
+        );
+        $notification = $this->createMock(ThothNotification::class);
+        $notification->expects($this->once())->method('notifySuccess');
+        $remoteUnavailable = fn () => throw new \RuntimeException('Thoth unavailable after registration');
+        $endpoint = new ThothEndpoint(
+            fn () => $bookService,
+            fn () => $service,
+            $remoteUnavailable,
+            $remoteUnavailable,
+            $remoteUnavailable,
+            $remoteUnavailable,
+            $remoteUnavailable,
+            $notification
+        );
+
+        $input = Request::create('/123/register', 'PUT', ['thothImprintId' => 'imprint']);
+        $controller = $this->createStub(PKPBaseController::class);
+        $router = new Router(app('events'), app());
+        $route = $router->put('{submissionId}/register', (fn () => null)->bindTo($controller));
+        $route->bind($input);
+        $input->setRouteResolver(fn () => $route);
+
+        $originalRouter = app('router');
+        $originalRequest = app('request');
+        app()->instance('router', $router);
+        app()->instance('request', $input);
+        try {
+            $response = $endpoint->register($input);
+        } finally {
+            app()->instance('router', $originalRouter);
+            app()->instance('request', $originalRequest);
+        }
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame([
+            'id' => 123,
+            'thothWorkId' => 'registered-work',
+            'thothWorkStatus' => WorkStatus::FORTHCOMING,
+        ], $response->getData(true));
     }
 
     public function testRegistrationRejectsAVersionOutsideTheSubmission(): void

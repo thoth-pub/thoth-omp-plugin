@@ -9,6 +9,9 @@
 			aria-hidden="true"
 		/>
 		<span class="ms-1 text-lg-normal">{{ statusLabel }}</span>
+		<PkpButton v-if="fetchError" is-link @click="fetchWorkStatus">
+			{{ t('common.refresh') }}
+		</PkpButton>
 		<PkpButton
 			v-if="actionVisibility.view"
 			is-link
@@ -112,7 +115,7 @@ const statusLabel = computed(() => {
 		return t('plugins.generic.thoth.status.notFound');
 	}
 	if (fetchError.value) {
-		return t('common.error');
+		return t('plugins.generic.thoth.status.linkedStatusUnavailable');
 	}
 	if (!workStatus.value) {
 		return '...';

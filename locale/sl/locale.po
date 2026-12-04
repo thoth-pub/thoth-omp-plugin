@@ -81,6 +81,9 @@ msgstr "Pri povezovanju s Thothom je prišlo do težave. Poskusite znova pozneje
 msgid "plugins.generic.thoth.status.unregistered"
 msgstr "Neregistrirano"
 
+msgid "plugins.generic.thoth.status.linkedStatusUnavailable"
+msgstr "Povezano. Stanje ni na voljo."
+
 msgid "plugins.generic.thoth.status.notFound"
 msgstr "Delo ni bilo najdeno v Thoth"
 

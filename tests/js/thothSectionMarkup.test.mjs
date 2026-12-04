@@ -32,7 +32,7 @@ test('uses the short missing Work labels in English and Portuguese', () => {
 test('uses the standard OMP button markup for every Thoth action', () => {
 	const actionTags = templateSource.match(/<PkpButton\b[\s\S]*?>/g) || [];
 
-	assert.equal(actionTags.length, 4);
+	assert.equal(actionTags.length, 5);
 	actionTags.forEach((actionTag) =>
 		assert.match(actionTag, /\bis-link\b/),
 	);

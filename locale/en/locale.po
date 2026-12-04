@@ -70,6 +70,9 @@ msgstr "There was a problem connecting to Thoth. Please try again later."
 msgid "plugins.generic.thoth.status.unregistered"
 msgstr "Unregistered"
 
+msgid "plugins.generic.thoth.status.linkedStatusUnavailable"
+msgstr "Linked. Status unavailable."
+
 msgid "plugins.generic.thoth.status.notFound"
 msgstr "Not found"
 

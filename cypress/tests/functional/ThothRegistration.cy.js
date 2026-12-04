@@ -19,6 +19,9 @@ describe('Thoth book registration', function () {
 			// Confirm registration with the disposable publisher's imprint.
 			// PKP submits forms as POST with a method override for the PUT endpoint.
 			cy.intercept('POST', `**/api/v1/_submissions/${this.book.submissionId}/register`).as('register');
+			const statusUrl = `**/api/v1/_submissions/${this.book.submissionId}/thothWorkStatus`;
+			cy.intercept({method: 'GET', pathname: statusUrl}).as('refreshStatus');
+			cy.intercept({method: 'GET', pathname: statusUrl, times: 1}, {statusCode: 503}).as('unavailableStatus');
 			cy.contains('span', 'Thoth Status:').parent().contains('button', /^\s*Register\s*$/).click();
 			cy.get('select[name="publicationId"]').should('not.exist');
 			cy.get('.pkpWorkflow__thothRegisterModal form').should('be.visible').within(() => {
@@ -31,6 +34,10 @@ describe('Thoth book registration', function () {
 				expect(response.body.thothWorkId).to.match(/^[a-f0-9-]{36}$/);
 			});
 			cy.get('.pkpWorkflow__thothRegisterModal form').should('not.exist');
+			cy.wait('@unavailableStatus');
+			cy.contains('Linked. Status unavailable.').should('be.visible');
+			cy.contains('span', 'Thoth Status:').parent().contains('button', 'Refresh').click();
+			cy.wait('@refreshStatus').its('response.body.workStatus').should('eq', 'FORTHCOMING');
 			cy.contains('span', 'Thoth Status:').parent().contains('span', /^\s*Forthcoming\s*$/).scrollIntoView();
 			cy.contains('span', 'Thoth Status:').parent().contains('span', /^\s*Forthcoming\s*$/).should('be.visible');
 

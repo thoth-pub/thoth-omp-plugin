@@ -70,6 +70,9 @@ msgstr "Se ha producido un problema al conectar con Thoth. Vuelva a intentarlo m
 msgid "plugins.generic.thoth.status.unregistered"
 msgstr "No Registrado"
 
+msgid "plugins.generic.thoth.status.linkedStatusUnavailable"
+msgstr "Vinculado. Estado no disponible."
+
 msgid "plugins.generic.thoth.status.notFound"
 msgstr "Obra no encontrada en Thoth"
 

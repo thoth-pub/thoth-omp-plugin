@@ -143,7 +143,11 @@ class ThothBookRegistrationService
             throw $e;
         }
 
-        return new ThothBookRegistrationResult($thothBookId, $warning === null ? [] : [$warning]);
+        return new ThothBookRegistrationResult(
+            $thothBookId,
+            $thothBook->getWorkStatus(),
+            $warning === null ? [] : [$warning]
+        );
     }
 
     private function compensate(int $contextId, string $workId, array $chapterIds): array
