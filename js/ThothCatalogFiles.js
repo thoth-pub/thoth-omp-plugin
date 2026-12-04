@@ -293,7 +293,7 @@
     }
 
     function getCacheKey() {
-        return 'thothCatalogFiles:' + config.url + ':' + (config.cacheKeySuffix || '');
+        return 'thothCatalogFilesV2:' + config.url + ':' + (config.cacheKeySuffix || '');
     }
 
     function getCachedContent() {
@@ -374,7 +374,12 @@
                     return;
                 }
 
-                setCachedContent(response.content);
+                if (response.content.cacheable !== false) {
+                    setCachedContent(response.content);
+                } else if (cachedContent) {
+                    return;
+                }
+
                 renderContent(response.content);
             })
             .catch(function () {
