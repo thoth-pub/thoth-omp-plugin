@@ -18,7 +18,7 @@
 use PHPUnit\Framework\TestCase;
 use ThothApi\Exception\QueryException;
 
-require_once __DIR__ . '/../../../vendor/autoload.php';
+require_once __DIR__ . '/../../../autoload.php';
 require_once __DIR__ . '/../../../classes/notification/ThothErrorFormatter.inc.php';
 require_once __DIR__ . '/../../../classes/exceptions/ThothChapterRegistrationException.inc.php';
 

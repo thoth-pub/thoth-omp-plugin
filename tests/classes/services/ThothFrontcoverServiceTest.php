@@ -16,7 +16,7 @@
  * @brief Test class for the ThothFrontcoverService class
  */
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 
 use APP\publication\DAO as PublicationDAO;
 use APP\submission\Repository as SubmissionRepository;

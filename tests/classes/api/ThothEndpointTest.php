@@ -1,6 +1,6 @@
 <?php
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 
 use APP\core\Application;
 use APP\submission\Repository as SubmissionRepository;
