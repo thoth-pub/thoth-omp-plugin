@@ -423,10 +423,16 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
         });
         if ($connection === null) {
             $connection = $this->createMock(ConnectionInterface::class);
-            $query = $this->createStub(Builder::class);
-            $query->method('where')->willReturnSelf();
-            $query->method('lockForUpdate')->willReturnSelf();
-            $connection->method('table')->willReturn($query);
+            $presses = $this->createStub(Builder::class);
+            $presses->method('where')->willReturnSelf();
+            $presses->method('sharedLock')->willReturnSelf();
+            $submissionsQuery = $this->createStub(Builder::class);
+            $submissionsQuery->method('where')->willReturnSelf();
+            $submissionsQuery->method('lockForUpdate')->willReturnSelf();
+            $connection->method('table')->willReturnMap([
+                ['presses', null, $presses],
+                ['submissions', null, $submissionsQuery],
+            ]);
             $connection->method('transaction')->willReturnCallback(fn ($callback) => $callback());
         }
 

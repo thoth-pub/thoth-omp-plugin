@@ -15,28 +15,47 @@ client and permission repository use that explicit context ID. Existing facades 
 OMP presentation boundaries; application services do not resolve collaborators through them.
 
 Endpoint and listener constructors receive service factories where resolution must be deferred.
-Registering routes or publishing without Thoth opt-in must not load credentials or initialize the
-Thoth client. These closures are supplied by the provider, not obtained from a global container by
-the endpoint or listener.
+Registering routes and publishing a book in OMP can proceed without loading Thoth credentials or
+initializing the Thoth client. The provider supplies these closures to the endpoint and listener.
 
 ## Registration
 
-`ThothBookRegistrationService::register()` creates the book, registers its metadata, activates it
-when appropriate, and persists the submission's `thothWorkId`. Both manual registration and the
-publication listener invoke this operation. The chosen work type is an explicit argument.
+Editors use **Register** on the **Publication** tab before or after publishing in OMP. They select
+an imprint and, when the submission has multiple publication versions, the version to send. On the
+Thoth management page, bulk registration sends one request per selected title with the chosen
+imprint and uses each submission's current publication version. Publishing in OMP alone leaves an
+unlinked submission unregistered.
 
-The result contains only the remote work ID and warning translation keys. Notifications are outside
+`ThothBookRegistrationService::register()` creates the book as `Forthcoming`, registers its metadata,
+and persists the submission's `thothWorkId`. The chosen work type is an explicit argument.
+
+The result contains the remote work ID, its status, and warning translation keys. Notifications are outside
 this operation. The local cover metadata and the submission link are saved in one database
 transaction. After an exception following remote creation, the service restores the publication's
-book ID and cover fields and attempts to delete each chapter created during the registration, then
-the book. The service records each chapter ID as soon
-as Thoth returns it, before registering chapter metadata or the relation. If any deletion fails,
+book ID and cover fields. If the work is still unlinked in the press, the service attempts to delete
+each chapter created during registration, then the book. It records each chapter ID as soon as
+Thoth returns it, before registering chapter metadata or the relation. If any deletion fails,
 `ThothRegistrationException` retains the original failure and the deletion errors by work ID.
 
-OMP and Thoth do not share an atomic transaction. Remote deletion can fail, especially after
-activation, and related remote resources are subject to Thoth's deletion rules. This implementation
-reports incomplete compensation; it does not promise rollback of every remote side effect, automatic
-retry or protection against concurrent registration requests.
+OMP rolls back its local writes when registration fails. Thoth applies its own deletion rules, so
+some remote effects may remain. The service reports incomplete compensation to the caller.
+
+Registration and compensation take a shared lock on the press. Registrations for different
+submissions can run in parallel, while the exclusive submission lock serializes repeated attempts
+for the same submission. Linking an existing work takes an exclusive press lock before checking
+that the work is still available. Contributor lookup and creation or update use a separate,
+short-lived lock scoped to the press, since contributors can be shared by different books.
+
+## Synchronizing a linked book
+
+`PublicationEditListener` sends selected changes to the catalogue entry, DOI, title and abstract
+when a publication with a Thoth link is edited. **Update Metadata** explicitly reconciles the
+linked book and its chapters. The synchronization updates the existing work and preserves its
+Thoth status.
+
+Synchronization applies remote updates in sequence. A later failure can leave earlier updates in
+place. When setup of a newly created chapter fails, the plugin attempts to delete that chapter and
+reports its ID if deletion fails.
 
 ## Metadata and results
 
