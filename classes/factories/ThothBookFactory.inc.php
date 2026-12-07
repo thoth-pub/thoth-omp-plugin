@@ -19,6 +19,8 @@ use ThothApi\GraphQL\Inputs\PatchWork as ThothWork;
 
 import('classes.submission.Submission');
 import('plugins.generic.thoth.classes.formatters.DoiFormatter');
+import('plugins.generic.thoth.classes.factories.ThothPublicationCatalogPath');
+
 class ThothBookFactory
 {
     public function createFromPublication($publication)
@@ -41,7 +43,7 @@ class ThothBookFactory
                 $context->getPath(),
                 'catalog',
                 'book',
-                $submission->getBestId()
+                ThothPublicationCatalogPath::forPublication($submission, $publication)
             ),
         ];
 
@@ -103,7 +105,7 @@ class ThothBookFactory
                 foreach ($identificationCodes as $identificationCode) {
                     if ($identificationCode->getCode() == '06') {
                         $doi = $identificationCode->getValue();
-                        if (str_contains($doi, 'doi.org')) {
+                        if (strpos($doi, 'doi.org') !== false) {
                             $doi = str_replace('https://doi.org/', '', $doi);
                         }
                         break 2;
@@ -116,6 +118,6 @@ class ThothBookFactory
             return $doi;
         }
 
-        return DoiFormatter::resolveUrl($doi);
+        return rawurldecode(DoiFormatter::resolveUrl($doi));
     }
 }

@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Database\Capsule\Manager as Capsule;
+
 import('plugins.generic.thoth.classes.container.providers.ContainerProvider');
 import('plugins.generic.thoth.classes.factories.ThothAbstractFactory');
 import('plugins.generic.thoth.classes.factories.ThothBiographyFactory');
@@ -17,6 +19,7 @@ import('plugins.generic.thoth.classes.services.ThothBookRegistrationService');
 import('plugins.generic.thoth.classes.services.ThothBookService');
 import('plugins.generic.thoth.classes.services.ThothChapterService');
 import('plugins.generic.thoth.classes.services.ThothContributionService');
+import('plugins.generic.thoth.classes.services.ThothContributorLock');
 import('plugins.generic.thoth.classes.services.ThothContributorService');
 import('plugins.generic.thoth.classes.services.ThothFileUploadService');
 import('plugins.generic.thoth.classes.services.FeatureVideoSubmissionService');
@@ -30,6 +33,7 @@ import('plugins.generic.thoth.classes.services.ThothReferenceService');
 import('plugins.generic.thoth.classes.services.ThothSubjectService');
 import('plugins.generic.thoth.classes.services.ThothTitleService');
 import('plugins.generic.thoth.classes.services.ThothWorkRelationService');
+import('plugins.generic.thoth.classes.services.ThothWorkLinkService');
 
 class ThothServiceProvider implements ContainerProvider
 {
@@ -61,7 +65,7 @@ class ThothServiceProvider implements ContainerProvider
 
         $container->singletonClass('bookRegistrationService', ThothBookRegistrationService::class, [
             new ThothBookFactory(),
-            'bookRepository',
+            'workRepository',
             'abstractService',
             'contributionService',
             'languageService',
@@ -71,6 +75,11 @@ class ThothServiceProvider implements ContainerProvider
             'titleService',
             'workRelationService',
             'frontcoverService',
+        ]);
+
+        $container->singletonClass('workLinkService', ThothWorkLinkService::class, [
+            'bookRepository',
+            new ThothBookFactory(),
         ]);
 
         $container->singletonClass('chapterService', ThothChapterService::class, [
@@ -89,6 +98,10 @@ class ThothServiceProvider implements ContainerProvider
             'contributorService',
             'biographyService',
             'affiliationService',
+            fn () => new ThothContributorLock(
+                Capsule::connection(),
+                (int) Application::get()->getRequest()->getContext()->getId()
+            ),
         ]);
 
         $container->singletonClass('contributorService', ThothContributorService::class, [

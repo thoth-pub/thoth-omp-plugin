@@ -17,7 +17,13 @@
  */
 
 
+use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
 import('classes.handler.Handler');
+import('lib.pkp.classes.core.JSONMessage');
+
+import('plugins.generic.thoth.classes.api.ThothRegistrationPolicy');
 import('plugins.generic.thoth.classes.facades.ThothService');
 import('plugins.generic.thoth.classes.facades.ThothRepo');
 import('plugins.generic.thoth.classes.services.ThothMeCacheService');
@@ -33,10 +39,7 @@ class RegisterHandler extends Handler
     public function __construct()
     {
         parent::__construct();
-        $this->addRoleAssignment(
-            [ROLE_ID_SUB_EDITOR, ROLE_ID_MANAGER, ROLE_ID_ASSISTANT],
-            ['register']
-        );
+        $this->addRoleAssignment(ThothRegistrationPolicy::ROLES, ['register']);
     }
 
     public function initialize($request)
@@ -49,10 +52,9 @@ class RegisterHandler extends Handler
 
     public function authorize($request, &$args, $roleAssignments)
     {
-        import('lib.pkp.classes.security.authorization.SubmissionAccessPolicy');
-        $this->addPolicy(new SubmissionAccessPolicy($request, $args, $roleAssignments));
         import('lib.pkp.classes.security.authorization.PublicationAccessPolicy');
         $this->addPolicy(new PublicationAccessPolicy($request, $args, $roleAssignments));
+        $this->addPolicy(new ThothRegistrationPolicy());
         return parent::authorize($request, $args, $roleAssignments);
     }
 
@@ -85,6 +87,7 @@ class RegisterHandler extends Handler
         );
 
         $imprints = [];
+        $candidate = null;
         $workType = $this->submission->getData('workType');
         try {
             $errors = ThothService::book()->validate($this->publication);
@@ -103,17 +106,70 @@ class RegisterHandler extends Handler
             }
         } catch (Exception $e) {
             ThothErrorFormatter::log($e, ['action' => __METHOD__]);
-            $errors = [ThothErrorFormatter::message(__('plugins.generic.thoth.connectionError'), $e)];
+            $errors = [ThothErrorFormatter::registrationMessage($e)];
         }
 
         $plugin->import('classes.components.forms.RegisterForm');
-        $registerForm = new RegisterForm($publicationApiUrl, $imprints, $workType, $errors);
+        $roles = (array) $this->getAuthorizedContextObject(ASSOC_TYPE_USER_ROLES);
+        $current = $this->submission->getCurrentPublication();
+        if (
+            $errors && !$this->submission->getData('thothWorkId') && $current
+            && $this->publication->getId() === $current->getId()
+            && array_intersect([ROLE_ID_MANAGER, ROLE_ID_SUB_EDITOR], $roles)
+        ) {
+            try {
+                $candidate = ThothService::workLink()->getCandidate($this->publication);
+            } catch (HttpException $e) {
+                // Link eligibility does not change the registration warning.
+            } catch (Exception $e) {
+                ThothErrorFormatter::log($e, ['action' => __METHOD__]);
+            }
+        }
 
-        $settingsData = [
-            'components' => [
-                'register' => $registerForm->getConfig(),
-            ],
-        ];
+        if ($candidate !== null) {
+            $publicationApiUrl = $request->getDispatcher()->url(
+                $request,
+                ROUTE_API,
+                $submissionContext->getPath(),
+                'submissions/' . $this->submission->getId() . '/publications/'
+                    . $this->publication->getId() . '/linkThothWork'
+            );
+            $statusKey = $candidate['workStatus']
+                ? 'plugins.generic.thoth.workStatus.' . Str::camel(strtolower($candidate['workStatus']))
+                : 'common.noneProvided';
+            $templateMgr->assign('thothLinkCandidate', $candidate + [
+                'statusLabel' => __($statusKey),
+                'url' => 'https://thoth.pub/books/' . rawurlencode($candidate['workId']),
+            ]);
+            $candidate['description'] = $templateMgr->fetch(
+                $plugin->getTemplateResource('thoth/linkWorkDetails.tpl')
+            );
+        }
+        $registerForm = new RegisterForm($publicationApiUrl, $imprints, $workType, $errors, $candidate);
+
+        $versionOptions = [];
+        foreach ($this->submission->getData('publications') as $version) {
+            $versionOptions[] = [
+                'value' => (int) $version->getId(),
+                'label' => __('plugins.generic.thoth.register.publicationVersion.option', ['version' => $version->getData('version')]),
+            ];
+        }
+        $registerForm->setPublicationVersions((int) $this->publication->getId(), $versionOptions);
+        $formConfig = $registerForm->getConfig();
+        if ($request->getUserVar('formConfig')) {
+            return new JSONMessage(true, $formConfig);
+        }
+
+        $formConfig['versionUrl'] = $request->getDispatcher()->url(
+            $request,
+            ROUTE_PAGE,
+            $submissionContext->getPath(),
+            'thoth',
+            'register',
+            null,
+            ['submissionId' => $this->submission->getId()]
+        );
+        $settingsData = ['components' => ['register' => $formConfig]];
 
         $templateMgr->assign('registerData', $settingsData);
 

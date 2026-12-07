@@ -27,10 +27,10 @@ try {
         $settings->updateSetting(1, 'doipubidplugin', 'enabled', true, 'bool');
         $settings->updateSetting(1, 'thothplugin', 'token', (new DataEncryption())->encryptString($credentials['token']), 'string');
         echo "Disposable plugin configured\n";
-    } elseif (in_array($command, ['create', 'create-complete', 'create-draft', 'create-linked-draft'], true)) {
+    } elseif (in_array($command, ['create', 'create-complete', 'create-draft', 'create-linked-draft', 'create-versioned'], true)) {
         // DOI is provided by a core plugin in OMP 3.3.
         PluginRegistry::loadCategory('pubIds', true, 1);
-        $published = in_array($command, ['create', 'create-complete'], true);
+        $published = in_array($command, ['create', 'create-complete', 'create-versioned'], true);
         $status = $published ? STATUS_PUBLISHED : STATUS_QUEUED;
         $key = bin2hex(random_bytes(16));
         $group = $argv[2] ?? null;
@@ -55,7 +55,7 @@ try {
                     . 'the changing relationship between university presses and their readers.',
             ],
         ];
-        $book = $books[$command === 'create-complete' ? 'create' : $command];
+        $book = $books[$published ? 'create' : $command];
         $suffix = ' [' . ($group !== null ? $group . '-' : '') . substr($key, 0, 10) . ']';
         $title = $book['title'] . $suffix;
         $submission = DAORegistry::getDAO('SubmissionDAO')->newDataObject();
@@ -82,6 +82,16 @@ try {
         DAORegistry::getDAO('SubmissionDAO')->updateObject($submission);
         $fixture = ['publicationId' => $publicationId, 'key' => $key, 'submissionId' => $id, 'title' => $title,
             'imprintId' => $credentials['imprintId']];
+        if ($command === 'create-versioned') {
+            $fixture['revisedTitle'] = 'Revised: ' . $title;
+            $revised = DAORegistry::getDAO('PublicationDAO')->newDataObject();
+            $revised->setAllData([
+                'submissionId' => $id, 'version' => 2, 'locale' => 'en_US', 'status' => STATUS_QUEUED,
+                'title' => ['en_US' => $fixture['revisedTitle']], 'abstract' => ['en_US' => $book['abstract']],
+            ]);
+            $revised->stampModified();
+            $fixture['revisedPublicationId'] = DAORegistry::getDAO('PublicationDAO')->insertObject($revised);
+        }
         if ($command === 'create-complete') {
             require __DIR__ . '/CompleteBookFixture.php';
             $fixture += seedCompleteMetadata($fixture, $credentials);
@@ -133,7 +143,7 @@ try {
         }
         $selection = isset($fixture['metadata'])
             ? file_get_contents(__DIR__ . '/completeWork.graphql')
-            : 'query($id: Uuid!) { work(workId: $id) { workId workStatus workType '
+            : 'query($id: Uuid!) { work(workId: $id) { workId workStatus workType edition landingPage '
                 . 'imprint { imprintId } titles { title } } }';
         $work = thothFixtureGraphql(
             $credentials,

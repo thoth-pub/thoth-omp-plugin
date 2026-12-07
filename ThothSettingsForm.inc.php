@@ -17,9 +17,11 @@
 
 use ThothApi\Exception\QueryException;
 use ThothApi\GraphQL\Client;
+use ThothOmp\Vendor\GuzzleHttp\Exception\GuzzleException;
 
 import('lib.pkp.classes.form.Form');
 import('plugins.generic.thoth.classes.encryption.DataEncryption');
+import('plugins.generic.thoth.classes.config.ThothSettings');
 import('plugins.generic.thoth.classes.services.ThothMeCacheService');
 import('plugins.generic.thoth.classes.security.ThothApiUrlValidator');
 
@@ -29,22 +31,24 @@ class ThothSettingsForm extends Form
 
     private $plugin;
 
+    private ThothSettings $settings;
+
     private const SETTINGS = [
         'token',
         'customThothApi',
         'customThothApiUrl',
     ];
 
-    public function __construct($plugin, $contextId)
+    public function __construct($plugin, $contextId, ThothSettings $settings)
     {
         $this->contextId = $contextId;
         $this->plugin = $plugin;
+        $this->settings = $settings;
 
         $encryption = new DataEncryption();
         $template = $encryption->secretConfigExists() ? 'settingsForm.tpl' : 'tokenError.tpl';
         parent::__construct($plugin->getTemplateResource($template));
 
-        $form = $this;
         $this->addCheck(new FormValidatorCustom(
             $this,
             'customThothApiUrl',
@@ -77,7 +81,7 @@ class ThothSettingsForm extends Form
             'optional',
             'plugins.generic.thoth.settings.customThothApiUrl.unreachable',
             function ($customThothApiUrl) {
-                if (!$this->getData('customThothApi')) {
+                if (!$this->getData('customThothApi') || !$this->hasApiDestinationChanged()) {
                     return true;
                 }
                 return $this->validateCustomThothApiUrl(trim($customThothApiUrl));
@@ -89,25 +93,17 @@ class ThothSettingsForm extends Form
             'token',
             'required',
             'plugins.generic.thoth.settings.invalidCredentials',
-            function ($token) use ($form) {
-                $httpConfig = [];
-                if ($this->getData('customThothApi') && $this->getData('customThothApiUrl')) {
-                    $customThothApiUrl = trim($this->getData('customThothApiUrl'));
-                    if (!(new ThothApiUrlValidator())->isSafe($customThothApiUrl)) {
-                        return false;
-                    }
-                    $httpConfig['base_uri'] = $customThothApiUrl;
-                    $httpConfig['allow_redirects'] = false;
-                }
-
-                $client = new Client($httpConfig);
-
-                try {
-                    $client->setToken(trim($token))->me();
-                } catch (QueryException $e) {
+            function ($token) {
+                if (!is_string($token)) {
                     return false;
                 }
-                return true;
+                $token = trim($token);
+                if ($token === '') {
+                    $stored = $this->settings->getStoredSettings();
+                    return !empty($stored['token']) && !$this->hasApiDestinationChanged($stored);
+                }
+
+                return $this->validateCredentials($token);
             }
         ));
 
@@ -117,24 +113,10 @@ class ThothSettingsForm extends Form
 
     public function initData()
     {
-        $encryption = new DataEncryption();
-
-        foreach (self::SETTINGS as $setting) {
-            if ($setting == 'token') {
-                $token = $this->plugin->getSetting($this->contextId, $setting);
-                if ($encryption->secretConfigExists() && $token) {
-                    try {
-                        $this->_data[$setting] = $encryption->decryptString($token);
-                    } catch (Exception $e) {
-                        $this->_data[$setting] = '';
-                    }
-                } else {
-                    $this->_data[$setting] = null;
-                }
-                continue;
-            }
-            $this->_data[$setting] = $this->plugin->getSetting($this->contextId, $setting);
-        }
+        $this->setData('token', '');
+        $stored = $this->settings->getStoredSettings();
+        $this->setData('customThothApi', $stored['customThothApi'] ?? null);
+        $this->setData('customThothApiUrl', $stored['customThothApiUrl'] ?? null);
     }
 
     public function readInputData()
@@ -146,27 +128,55 @@ class ThothSettingsForm extends Form
     {
         $templateMgr = TemplateManager::getManager($request);
         $templateMgr->assign('pluginName', $this->plugin->getName());
+        $templateMgr->assign('hasSavedThothToken', !empty($this->settings->getStoredSettings()['token']));
+        $this->setData('token', '');
         return parent::fetch($request, $template, $display);
     }
 
-    public function execute(...$functionArgs)
+    public function execute(...$functionArgs): bool
     {
-        $this->encryptToken();
-        foreach (self::SETTINGS as $setting) {
-            $this->plugin->updateSetting($this->contextId, $setting, trim($this->getData($setting)), 'string');
+        $token = trim((string) $this->getData('token'));
+        $saved = $this->settings->save(
+            (bool) $this->getData('customThothApi'),
+            trim((string) $this->getData('customThothApiUrl')),
+            $token === '' ? null : (new DataEncryption())->encryptString($token)
+        );
+        if (!$saved) {
+            $this->addError('token', __('plugins.generic.thoth.settings.invalidCredentials'));
+            return false;
         }
+
         (new ThothMeCacheService())->flush($this->contextId);
         parent::execute(...$functionArgs);
+        return true;
     }
 
-    private function encryptToken()
+    private function hasApiDestinationChanged(?array $stored = null): bool
     {
-        $encryption = new DataEncryption();
-        $token = trim($this->getData('token'));
+        return $this->settings->hasApiDestinationChanged(
+            $stored ?? $this->settings->getStoredSettings(),
+            (bool) $this->getData('customThothApi'),
+            trim((string) $this->getData('customThothApiUrl'))
+        );
+    }
 
-        if (!$encryption->textIsEncrypted($token)) {
-            $encryptedToken = $encryption->encryptString($token);
-            $this->setData('token', $encryptedToken);
+    private function validateCredentials(string $token): bool
+    {
+        $httpConfig = [];
+        if ($this->getData('customThothApi') && $this->getData('customThothApiUrl')) {
+            $customThothApiUrl = trim($this->getData('customThothApiUrl'));
+            if (!(new ThothApiUrlValidator())->isSafe($customThothApiUrl)) {
+                return false;
+            }
+            $httpConfig['base_uri'] = $customThothApiUrl;
+            $httpConfig['allow_redirects'] = false;
+        }
+
+        try {
+            (new Client($httpConfig))->setToken($token)->me();
+            return true;
+        } catch (QueryException | GuzzleException $e) {
+            return false;
         }
     }
 

@@ -16,16 +16,14 @@
  * @brief Plugin for integration with Thoth for communication and synchronization of book data between the two platforms
  */
 
-require_once(__DIR__ . '/vendor/autoload.php');
+require_once(__DIR__ . '/autoload.php');
 
 import('lib.pkp.classes.plugins.GenericPlugin');
 import('plugins.generic.thoth.classes.api.ThothEndpoint');
 import('plugins.generic.thoth.classes.components.forms.config.CatalogEntryFormConfig');
-import('plugins.generic.thoth.classes.components.forms.config.PublishFormConfig');
 import('plugins.generic.thoth.classes.formModifiers.AuthorFormModifier');
 import('plugins.generic.thoth.classes.formModifiers.PublicationFormatFormModifier');
 import('plugins.generic.thoth.classes.listeners.PublicationEditListener');
-import('plugins.generic.thoth.classes.listeners.PublicationPublishListener');
 import('plugins.generic.thoth.classes.notification.ThothNotification');
 import('plugins.generic.thoth.classes.schema.ThothSchema');
 import('plugins.generic.thoth.classes.services.ThothCatalogFilesCacheService');
@@ -115,12 +113,11 @@ class ThothPlugin extends GenericPlugin
                 $context = $request->getContext();
 
                 $this->import('ThothSettingsForm');
-                $form = new ThothSettingsForm($this, $context->getId());
+                $form = new ThothSettingsForm($this, $context->getId(), new ThothSettings(null, $context->getId()));
 
                 if ($request->getUserVar('save')) {
                     $form->readInputData();
-                    if ($form->validate()) {
-                        $form->execute();
+                    if ($form->validate() && $form->execute()) {
                         return new JSONMessage(true);
                     }
                 } else {
@@ -157,15 +154,15 @@ class ThothPlugin extends GenericPlugin
         $thothSchema = new ThothSchema();
         HookRegistry::register('Schema::get::author', [$thothSchema, 'addToAuthorSchema']);
         HookRegistry::register('Schema::get::submission', [$thothSchema, 'addWorkIdToSchema']);
+        HookRegistry::register('Submission::validate', [$thothSchema, 'rejectApiWritesToSubmissionProps']);
         HookRegistry::register('Schema::get::publication', [$thothSchema, 'addToPublicationSchema']);
+        HookRegistry::register('Publication::validate', [$thothSchema, 'rejectApiWritesToPublicationProps']);
         HookRegistry::register('authordao::getAdditionalFieldNames', [$thothSchema, 'addToAdditionalFieldNames']);
         HookRegistry::register('Submission::getBackendListProperties::properties', [$thothSchema, 'addToBackendProps']);
     }
 
     public function addFormConfig()
     {
-        $publishFormConfig = new PublishFormConfig();
-        HookRegistry::register('Form::config::before', [$publishFormConfig, 'addConfig']);
 
         $catalogEntryFormConfig = new CatalogEntryFormConfig();
         HookRegistry::register('Form::config::before', [$catalogEntryFormConfig, 'addConfig']);
@@ -291,9 +288,6 @@ class ThothPlugin extends GenericPlugin
 
     public function addListeners()
     {
-        $publicationPublishListener = new PublicationPublishListener();
-        HookRegistry::register('Publication::validatePublish', [$publicationPublishListener, 'validate']);
-        HookRegistry::register('Publication::publish', [$publicationPublishListener, 'registerThothBook']);
 
         $publicationEditListener = new PublicationEditListener();
         HookRegistry::register('Publication::edit', [$publicationEditListener, 'updateThothBook']);

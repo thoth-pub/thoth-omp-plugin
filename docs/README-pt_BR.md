@@ -2,7 +2,7 @@
 
 # Plugin Thoth OMP
 
-[![Versão Atual](https://img.shields.io/github/v/release/thoth-pub/thoth-omp-plugin?filter=v0.1.%2A&sort=semver&label=vers%C3%A3o&color=blue)](https://github.com/thoth-pub/thoth-omp-plugin/releases)
+[![Versão Atual](https://img.shields.io/github/v/release/thoth-pub/thoth-omp-plugin?filter=v1.%2A&sort=semver&label=vers%C3%A3o&color=blue)](https://github.com/thoth-pub/thoth-omp-plugin/releases)
 [![Licença: GPL v3](https://img.shields.io/badge/Licença-GPLv3-green.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Compatibilidade OMP](https://img.shields.io/badge/OMP-3.3-blue)](https://pkp.sfu.ca/software/omp/)
 
@@ -12,7 +12,7 @@ Integra o [OMP (Open Monograph Press)](https://pkp.sfu.ca/software/omp/) com o [
 
 Este plugin é compatível com as seguintes aplicações PKP:
 
-- OMP 3.3.0-x [![Versão mais recente do plugin](https://img.shields.io/github/v/release/thoth-pub/thoth-omp-plugin?filter=v0.1.%2A&sort=semver&label=plugin&color=blue)](https://github.com/thoth-pub/thoth-omp-plugin/releases)
+- OMP 3.3.0-x [![Versão mais recente do plugin](https://img.shields.io/github/v/release/thoth-pub/thoth-omp-plugin?filter=v1.%2A&sort=semver&label=plugin&color=blue)](https://github.com/thoth-pub/thoth-omp-plugin/releases)
 
 ## Requisitos
 
@@ -27,11 +27,22 @@ Isso é necessário para armazenar o token de acesso pessoal do Thoth de forma c
 ## Instalação
 
 1. Na [página de lançamentos](https://github.com/thoth-pub/thoth-omp-plugin/releases), baixe o pacote de instalação
-   (`thoth.tar.gz`) compatível com sua versão do OMP.
+   para a versão do OMP indicada no título do lançamento. O nome do arquivo é `thoth-omp-3.x.tar.gz`
+   (em que `3.x` corresponde à série do OMP) ou `thoth.tar.gz`.
 
-2. Acesse a área de administração do seu site OMP através do Dashboard. Navegue até `Configurações` > `Site` > `Plugins` > `Enviar um novo plugin` e selecione o arquivo `thoth.tar.gz`.
+2. Acesse a área de administração do seu site OMP através do Dashboard. Navegue até `Configurações` > `Site` > `Plugins` > `Enviar um novo plugin` e selecione o arquivo baixado.
 
 3. Clique em 'Salvar' para instalar o plugin.
+
+## Atualização
+
+1. Como administrador do site, baixe o pacote para sua versão do OMP conforme as instruções acima.
+2. Acesse **Configurações → Site → Plugins → Plugins instalados**. Abra as ações do plugin Thoth e selecione
+   **Atualizar**. Na janela **Atualizar plugin**, envie o pacote e salve.
+3. Confira a versão na confirmação da atualização e verifique se as configurações do Thoth foram preservadas.
+
+Se você estiver atualizando de uma versão `0.x`, as séries mais recentes registram novos livros no Thoth como
+**Forthcoming**.
 
 ## Uso
 
@@ -47,15 +58,8 @@ Após habilitar o plugin, vá nas configurações do plugin e preencha:
 
 ### Registro de Monografias
 
-#### Monografias Não Publicadas
-
-Registre os metadados no Thoth durante o processo de publicação, selecionando a opção para registrar metadados no modal de publicação e escolhendo um selo.
-
-<img src="/docs/images/register_field.png" alt="Modal de publicação com opção de registro no Thoth" width="700">
-
-#### Monografias Publicadas
-
-Registre os metadados para monografias já publicadas usando o botão 'Registrar' ao lado do status de publicação.
+Na aba **Publicação**, use **Registrar** ao lado do status da Thoth para enviar os metadados antes ou depois de publicar no OMP.
+Se a submissão tiver várias versões de publicação, escolha no formulário de registro a versão que será enviada.
 
 <img src="/docs/images/register_button.png" alt="Botão de registro no fluxo de trabalho de publicação" width="700">
 <img src="/docs/images/register_modal.png" alt="Modal de registro com seleção de selo" width="700">

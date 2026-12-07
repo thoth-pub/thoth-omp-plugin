@@ -1,6 +1,6 @@
 <?php
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 
 import('classes.publication.Publication');
 import('lib.pkp.tests.PKPTestCase');
