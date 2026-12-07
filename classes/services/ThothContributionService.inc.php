@@ -22,6 +22,7 @@ class ThothContributionService
     public $contributorService;
     public $biographyService;
     public $affiliationService;
+    private ?ThothContributorLock $contributorLock;
 
     public function __construct(
         $factory,
@@ -29,7 +30,8 @@ class ThothContributionService
         $contributorRepository,
         $contributorService,
         $biographyService,
-        $affiliationService
+        $affiliationService,
+        ?ThothContributorLock $contributorLock = null
     ) {
         $this->factory = $factory;
         $this->repository = $repository;
@@ -37,6 +39,7 @@ class ThothContributionService
         $this->contributorService = $contributorService;
         $this->biographyService = $biographyService;
         $this->affiliationService = $affiliationService;
+        $this->contributorLock = $contributorLock;
     }
 
     public function register($author, $seq, $thothWorkId, $primaryContactId = null)
@@ -49,19 +52,11 @@ class ThothContributionService
     {
         $thothContribution->setWorkId($thothWorkId);
 
-        $filter = empty($author->getOrcid()) ? $author->getFullName(false) : $author->getOrcid();
-        $thothContributor = $this->contributorRepository->find($filter);
-
-        if ($thothContributor === null) {
-            $thothContributorId = $this->contributorService->register($author);
-            $thothContribution->setContributorId($thothContributorId);
-        } else {
-            $thothContributorId = $thothContributor->getContributorId();
-            $thothContribution->setContributorId($thothContributorId);
-            if ($thothContributorId) {
-                $this->contributorService->update($author, $thothContributorId);
-            }
-        }
+        $resolveContributor = fn () => $this->findOrCreateContributor($author);
+        $contributorId = $this->contributorLock
+            ? $this->contributorLock->run($resolveContributor)
+            : $resolveContributor();
+        $thothContribution->setContributorId($contributorId);
 
         $thothContributionId = $this->repository->add($thothContribution);
         $this->biographyService->registerByAuthor($author, $thothContributionId, $author->getData('locale'));
@@ -71,6 +66,21 @@ class ThothContributionService
         }
 
         return $thothContributionId;
+    }
+
+    private function findOrCreateContributor($author)
+    {
+        $filter = empty($author->getOrcid()) ? $author->getFullName(false) : $author->getOrcid();
+        $contributor = $this->contributorRepository->find($filter);
+        if ($contributor === null) {
+            return $this->contributorService->register($author);
+        }
+
+        $contributorId = $contributor->getContributorId();
+        if ($contributorId) {
+            $this->contributorService->update($author, $contributorId);
+        }
+        return $contributorId;
     }
 
     public function registerByPublication($publication)
