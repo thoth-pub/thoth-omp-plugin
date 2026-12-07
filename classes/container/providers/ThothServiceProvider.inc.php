@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Database\Capsule\Manager as Capsule;
+
 import('plugins.generic.thoth.classes.container.providers.ContainerProvider');
 import('plugins.generic.thoth.classes.factories.ThothAbstractFactory');
 import('plugins.generic.thoth.classes.factories.ThothBiographyFactory');
@@ -17,6 +19,7 @@ import('plugins.generic.thoth.classes.services.ThothBookRegistrationService');
 import('plugins.generic.thoth.classes.services.ThothBookService');
 import('plugins.generic.thoth.classes.services.ThothChapterService');
 import('plugins.generic.thoth.classes.services.ThothContributionService');
+import('plugins.generic.thoth.classes.services.ThothContributorLock');
 import('plugins.generic.thoth.classes.services.ThothContributorService');
 import('plugins.generic.thoth.classes.services.ThothFileUploadService');
 import('plugins.generic.thoth.classes.services.FeatureVideoSubmissionService');
@@ -95,6 +98,10 @@ class ThothServiceProvider implements ContainerProvider
             'contributorService',
             'biographyService',
             'affiliationService',
+            fn () => new ThothContributorLock(
+                Capsule::connection(),
+                (int) Application::get()->getRequest()->getContext()->getId()
+            ),
         ]);
 
         $container->singletonClass('contributorService', ThothContributorService::class, [

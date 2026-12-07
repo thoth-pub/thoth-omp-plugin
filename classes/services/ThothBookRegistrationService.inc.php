@@ -92,8 +92,8 @@ class ThothBookRegistrationService
         ): ?string {
             $current = null;
             if ($contextId !== null) {
-                // Use the same lock as linking before a new work is visible in Thoth.
-                Capsule::connection()->table('presses')->where('press_id', $contextId)->lockForUpdate()->first();
+                // Other submissions may register while link operations wait for the press.
+                Capsule::connection()->table('presses')->where('press_id', $contextId)->sharedLock()->first();
                 Capsule::connection()->table('submissions')
                     ->where('submission_id', $submissionId)->lockForUpdate()->first();
                 $current = Services::get('submission')->get($submissionId);
@@ -155,7 +155,7 @@ class ThothBookRegistrationService
     {
         $deleteWorks = function () use ($contextId, $workId, $chapterIds): array {
             if ($contextId !== null) {
-                Capsule::connection()->table('presses')->where('press_id', $contextId)->lockForUpdate()->first();
+                Capsule::connection()->table('presses')->where('press_id', $contextId)->sharedLock()->first();
                 if (DAORegistry::getDAO('SubmissionDAO')->getIdsBySetting('thothWorkId', $workId, $contextId)) {
                     return [];
                 }
