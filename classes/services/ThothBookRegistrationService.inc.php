@@ -93,8 +93,8 @@ class ThothBookRegistrationService
         ): ?string {
             $current = null;
             if ($contextId !== null) {
-                // Use the same lock as linking before a new work is visible in Thoth.
-                DB::connection()->table('presses')->where('press_id', $contextId)->lockForUpdate()->first();
+                // Other submissions may register while link operations wait for the press.
+                DB::connection()->table('presses')->where('press_id', $contextId)->sharedLock()->first();
                 DB::connection()->table('submissions')
                     ->where('submission_id', $submissionId)->lockForUpdate()->first();
                 $current = Repo::submission()->get($submissionId);
@@ -156,7 +156,7 @@ class ThothBookRegistrationService
     {
         $deleteWorks = function () use ($contextId, $workId, $chapterIds): array {
             if ($contextId !== null) {
-                DB::connection()->table('presses')->where('press_id', $contextId)->lockForUpdate()->first();
+                DB::connection()->table('presses')->where('press_id', $contextId)->sharedLock()->first();
                 if (Repo::submission()->getIdsBySetting('thothWorkId', $workId, $contextId)->isNotEmpty()) {
                     return [];
                 }
