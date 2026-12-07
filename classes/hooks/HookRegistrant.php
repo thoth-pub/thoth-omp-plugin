@@ -19,7 +19,6 @@ namespace APP\plugins\generic\thoth\classes\hooks;
 use APP\core\Application;
 use APP\plugins\generic\thoth\classes\components\forms\config\CatalogEntryFormConfig;
 use APP\plugins\generic\thoth\classes\components\forms\config\ContributorFormConfig;
-use APP\plugins\generic\thoth\classes\components\forms\config\PublishFormConfig;
 use APP\plugins\generic\thoth\classes\container\ThothContainer;
 use APP\plugins\generic\thoth\classes\gridModifier\PublicationFormatGridModifier;
 use APP\plugins\generic\thoth\classes\notification\ThothNotification;
@@ -57,13 +56,13 @@ class HookRegistrant
         Hook::add('Schema::get::eventLog', $thothSchema->addReasonToSchema(...));
         Hook::add('Schema::get::submission', $thothSchema->addWorkIdToSchema(...));
         Hook::add('Schema::get::publication', $thothSchema->addToPublicationSchema(...));
+        Hook::add('Publication::validate', $thothSchema->rejectApiWritesToPublicationProps(...));
         Hook::add('Schema::get::author', $thothSchema->addToAuthorSchema(...));
         Hook::add('Submission::getSubmissionsListProps', $thothSchema->addToSubmissionsListProps(...));
     }
 
     private function registerFormConfigs(): void
     {
-        Hook::add('Form::config::before', (new PublishFormConfig())->addConfig(...));
         Hook::add('Form::config::before', (new CatalogEntryFormConfig())->addConfig(...));
         Hook::add('Form::config::before', (new ContributorFormConfig())->addConfig(...));
     }
@@ -83,14 +82,6 @@ class HookRegistrant
 
     private function registerListeners(): void
     {
-        Hook::add('Publication::validatePublish', function ($hookName, $args) {
-            return ThothContainer::getInstance()->get('publicationPublishListener')->validate($hookName, $args);
-        });
-        Hook::add('Publication::publish', function ($hookName, $args) {
-            $contextId = (int) $args[2]->getData('contextId');
-            return ThothContainer::getInstance($contextId)->get('publicationPublishListener')
-                ->registerThothBook($hookName, $args);
-        });
         Hook::add('Publication::edit', function ($hookName, $args) {
             return ThothContainer::getInstance()->get('publicationEditListener')->updateThothBook($hookName, $args);
         });

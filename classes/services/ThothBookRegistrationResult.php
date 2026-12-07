@@ -18,13 +18,21 @@ namespace APP\plugins\generic\thoth\classes\services;
 
 class ThothBookRegistrationResult
 {
-    public function __construct(private string $workId, private array $warnings = [])
-    {
+    public function __construct(
+        private string $workId,
+        private string $workStatus,
+        private array $warnings = []
+    ) {
     }
 
     public function getWorkId(): string
     {
         return $this->workId;
+    }
+
+    public function getWorkStatus(): string
+    {
+        return $this->workStatus;
     }
 
     public function getWarnings(): array

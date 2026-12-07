@@ -138,10 +138,7 @@ class ThothBookService
         if ($doi = $thothBook->getDoi()) {
             $retrievedThothBook = $this->repository->getByDoi($doi);
             if ($retrievedThothBook !== null) {
-                $errors[] = __(
-                    'plugins.generic.thoth.validation.doiExists',
-                    ['doi' => $doi]
-                );
+                $errors[] = __('plugins.generic.thoth.validation.doiExists', ['doi' => $doi]);
             }
         }
 

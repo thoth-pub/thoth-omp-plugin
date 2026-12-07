@@ -16,7 +16,12 @@
 
 namespace APP\plugins\generic\thoth\classes\notification;
 
+use APP\plugins\generic\thoth\classes\exceptions\ThothChapterRegistrationException;
+use APP\plugins\generic\thoth\classes\exceptions\ThothRegistrationException;
+use APP\publication\Publication;
+use PKP\core\PKPString;
 use ThothApi\Exception\QueryException;
+use Throwable;
 
 class ThothErrorFormatter
 {
@@ -68,6 +73,71 @@ REGEX;
         }
         return ($message === '' ? '' : $message . ': ')
             . ($escape ? htmlspecialchars($reason, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : $reason);
+    }
+
+    public static function registrationMessage(Throwable $error, ?Publication $publication = null): string
+    {
+        if ($error instanceof ThothRegistrationException) {
+            return __('plugins.generic.thoth.register.partial');
+        }
+        $chapterError = $error instanceof ThothChapterRegistrationException;
+        $queryError = $chapterError ? $error->getPrevious() : $error;
+        if (!$queryError instanceof QueryException) {
+            return __('plugins.generic.thoth.register.failed');
+        }
+        $status = $queryError->getStatusCode();
+        if ($status === null || $status >= 500) {
+            return __('plugins.generic.thoth.connectionError');
+        }
+        if ($status === 401 || $status === 403) {
+            return __('plugins.generic.thoth.register.permissionDenied');
+        }
+        $messageKey = 'plugins.generic.thoth.register.remoteError';
+        if ($status === 200) {
+            $messageKey = match (rtrim(trim($queryError->getMessage()), '.')) {
+                'A work with this DOI already exists' => 'plugins.generic.thoth.register.duplicateDoi',
+                'Unsupported file format' => 'plugins.generic.thoth.register.unsupportedFormat',
+                default => $messageKey,
+            };
+        }
+        $reason = __($messageKey);
+        if ($chapterError) {
+            return __('plugins.generic.thoth.register.chapterError', [
+                'chapter' => $error->chapterTitle !== '' ? $error->chapterTitle : $error->chapterNumber,
+                'reason' => $reason,
+            ]);
+        }
+
+        $operation = self::context($queryError)['field'] ?? null;
+        if ($operation === 'createWork' && $messageKey === 'plugins.generic.thoth.register.duplicateDoi') {
+            return self::bookDuplicateDoi($publication);
+        }
+        $target = match ($operation) {
+            'createWork' => __('plugins.generic.thoth.register.target.book'),
+            'createTitle' => __('plugins.generic.thoth.register.target.title'),
+            'createPublication' => __('plugins.generic.thoth.register.target.publicationFormat'),
+            default => null,
+        };
+
+        return $target === null
+            ? $reason
+            : __('plugins.generic.thoth.register.errorTarget', ['target' => $target, 'reason' => $reason]);
+    }
+
+    public static function bookDuplicateDoi(?Publication $publication): string
+    {
+        try {
+            $title = $publication?->getLocalizedData('title');
+        } catch (Throwable) {
+            // A title lookup must not replace the original registration error.
+            $title = null;
+        }
+        $title = is_string($title) ? trim(PKPString::html2text($title)) : '';
+        $reason = __('plugins.generic.thoth.register.duplicateDoi');
+
+        return $title === ''
+            ? __('plugins.generic.thoth.register.bookError', ['reason' => $reason])
+            : __('plugins.generic.thoth.register.bookErrorWithTitle', ['title' => $title, 'reason' => $reason]);
     }
 
     public static function context($error, array $context = []): array

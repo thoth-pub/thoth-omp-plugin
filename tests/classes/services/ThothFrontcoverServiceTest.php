@@ -31,7 +31,7 @@ use ThothApi\GraphQL\Inputs\PatchWork;
 use ThothApi\GraphQL\Schemas\File;
 use ThothApi\GraphQL\Schemas\FileUploadResponse;
 
-require_once __DIR__ . '/../../../vendor/autoload.php';
+require_once __DIR__ . '/../../../autoload.php';
 
 class ThothFrontcoverServiceTest extends PKPTestCase
 {

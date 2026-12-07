@@ -29,7 +29,6 @@ use APP\plugins\generic\thoth\classes\factories\ThothLocationFactory;
 use APP\plugins\generic\thoth\classes\factories\ThothPublicationFactory;
 use APP\plugins\generic\thoth\classes\factories\ThothTitleFactory;
 use APP\plugins\generic\thoth\classes\listeners\PublicationEditListener;
-use APP\plugins\generic\thoth\classes\listeners\PublicationPublishListener;
 use APP\plugins\generic\thoth\classes\notification\ThothNotification;
 use APP\plugins\generic\thoth\classes\pkp\OmpMetadataSource;
 use APP\plugins\generic\thoth\classes\services\FeatureVideoSubmissionService;
@@ -40,6 +39,7 @@ use APP\plugins\generic\thoth\classes\services\ThothBookRegistrationService;
 use APP\plugins\generic\thoth\classes\services\ThothBookService;
 use APP\plugins\generic\thoth\classes\services\ThothChapterService;
 use APP\plugins\generic\thoth\classes\services\ThothContributionService;
+use APP\plugins\generic\thoth\classes\services\ThothContributorLock;
 use APP\plugins\generic\thoth\classes\services\ThothContributorService;
 use APP\plugins\generic\thoth\classes\services\ThothFeatureVideoService;
 use APP\plugins\generic\thoth\classes\services\ThothFileUploadService;
@@ -59,21 +59,24 @@ use PKP\db\DAORegistry;
 
 class ThothServiceProvider implements ContainerProvider
 {
+    public function __construct(private int $contextId)
+    {
+    }
+
     public function register($container)
     {
         $container->singletonClass('notification', ThothNotification::class);
         $container->singletonClass('workLinkService', ThothWorkLinkService::class, [
-            'workRepository',
+            'bookRepository',
+            new ThothBookFactory(),
+            'metadataSource',
+            fn () => Repo::submission(),
+            fn () => DB::connection(),
         ]);
         $container->singletonClass('publicationEditListener', PublicationEditListener::class, [
             fn () => Repo::submission(),
             fn ($container) => fn () => $container->get('bookService'),
             'notification',
-        ]);
-        $container->singletonClass('publicationPublishListener', PublicationPublishListener::class, [
-            fn ($container) => fn () => $container->get('bookRegistrationService'),
-            'notification',
-            fn () => Application::get()->getRequest(),
         ]);
         $container->singletonClass('endpoint', ThothEndpoint::class, [
             fn ($container) => fn () => $container->get('bookService'),
@@ -121,7 +124,7 @@ class ThothServiceProvider implements ContainerProvider
 
         $container->singletonClass('bookRegistrationService', ThothBookRegistrationService::class, [
             new ThothBookFactory(),
-            'bookRepository',
+            'workRepository',
             'abstractService',
             'contributionService',
             'languageService',
@@ -153,6 +156,10 @@ class ThothServiceProvider implements ContainerProvider
             'contributorService',
             'biographyService',
             'affiliationService',
+            fn () => new ThothContributorLock(
+                DB::connection(),
+                $this->contextId
+            ),
         ]);
 
         $container->singletonClass('contributorService', ThothContributorService::class, [

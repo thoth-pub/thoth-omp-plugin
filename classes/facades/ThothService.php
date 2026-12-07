@@ -40,11 +40,6 @@ class ThothService
         return ThothContainer::getInstance()->get('bookService');
     }
 
-    public static function bookRegistration()
-    {
-        return ThothContainer::getInstance()->get('bookRegistrationService');
-    }
-
     public static function chapter()
     {
         return ThothContainer::getInstance()->get('chapterService');
@@ -85,11 +80,6 @@ class ThothService
         return ThothContainer::getInstance()->get('meService');
     }
 
-    public static function metadataSynchronization()
-    {
-        return ThothContainer::getInstance()->get('metadataSynchronizationService');
-    }
-
     public static function publication()
     {
         return ThothContainer::getInstance()->get('publicationService');
@@ -113,5 +103,10 @@ class ThothService
     public static function workRelation()
     {
         return ThothContainer::getInstance()->get('workRelationService');
+    }
+
+    public static function workLink()
+    {
+        return ThothContainer::getInstance()->get('workLinkService');
     }
 }

@@ -18,9 +18,10 @@
 
 namespace APP\plugins\generic\thoth\tests\classes\services;
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 
 use APP\plugins\generic\thoth\classes\services\ThothCatalogFileService;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PKP\tests\PKPTestCase;
 use ThothApi\GraphQL\Schemas\File as ThothFile;
 
@@ -78,9 +79,7 @@ class ThothCatalogFileServiceTest extends PKPTestCase
         $this->assertNull($formattedFile);
     }
 
-    /**
-     * @dataProvider unsafeCdnUrlProvider
-     */
+    #[DataProvider('unsafeCdnUrlProvider')]
     public function testFormatFileRejectsUnsafeCdnUrl(string $url): void
     {
         $file = new ThothFile([

@@ -88,3 +88,17 @@ test('keeps Register available when the submission has no Work link', () => {
 		},
 	);
 });
+
+test('can retry metadata synchronization for the current published publication', () => {
+	const linkedWork = {
+		hasWorkLink: true,
+		workStatus: 'ACTIVE',
+		statusRequestCompleted: true,
+		workNotFound: false,
+		fetchError: false,
+		isPublished: true,
+	};
+
+	assert.equal(getThothActionVisibility({...linkedWork, isCurrentPublication: true}).update, true);
+	assert.equal(getThothActionVisibility({...linkedWork, isCurrentPublication: false}).update, false);
+});

@@ -16,7 +16,7 @@
 
 namespace APP\plugins\generic\thoth\tests\classes\services;
 
-require_once __DIR__ . '/../../../vendor/autoload.php';
+require_once __DIR__ . '/../../../autoload.php';
 
 use APP\plugins\generic\thoth\classes\factories\ThothLocationFactory;
 use APP\plugins\generic\thoth\classes\repositories\ThothLocationRepository;
@@ -323,6 +323,8 @@ class ThothLocationServiceTest extends PKPTestCase
                     ->shouldReceive('getData')
                     ->with('submissionId')
                     ->andReturn(12)
+                    ->shouldReceive('getId')
+                    ->andReturn(99)
                     ->getMock()
             )
             ->getMock();
@@ -336,6 +338,9 @@ class ThothLocationServiceTest extends PKPTestCase
                 Mockery::mock(\APP\submission\Submission::class)
                     ->shouldReceive('getData')
                     ->with('contextId')
+                    ->andReturn(99)
+                    ->shouldReceive('getData')
+                    ->with('currentPublicationId')
                     ->andReturn(99)
                     ->shouldReceive('getBestId')
                     ->andReturn(12)

@@ -64,12 +64,17 @@ class OmpMetadataSource
 
         return [
             'submissionWorkType' => $submission->getData('workType'),
-            'landingPage' => $this->getCatalogUrl($submission),
+            'landingPage' => $this->getCatalogUrl($submission, $publication),
             'license' => $license,
             'copyrightHolder' => $copyrightHolder,
             'coverUrl' => $coverUrl ?: $publication->getLocalizedCoverImageUrl($submission->getData('contextId')),
-            'fallbackDoi' => $publication->getData('doiObject') ? null : $this->getFormatDoi($publication),
+            'fallbackDoi' => $this->getFallbackBookDoi($publication),
         ];
+    }
+
+    public function getFallbackBookDoi(Publication $publication): ?string
+    {
+        return $publication->getData('doiObject') ? null : $this->getFormatDoi($publication);
     }
 
     public function getChapterContext(Chapter $chapter): array
@@ -77,7 +82,7 @@ class OmpMetadataSource
         $publication = $this->getPublication((int) $chapter->getData('publicationId'));
         return [
             'publication' => $publication,
-            'landingPage' => $this->getCatalogUrl($this->getSubmission($publication)),
+            'landingPage' => $this->getCatalogUrl($this->getSubmission($publication), $publication),
         ];
     }
 
@@ -86,9 +91,9 @@ class OmpMetadataSource
         $publication = $this->getPublication((int) $format->getData('publicationId'));
         $submission = $this->getSubmission($publication);
         return [
-            'landingPage' => $this->getCatalogUrl($submission),
+            'landingPage' => $this->getCatalogUrl($submission, $publication),
             'fullTextUrl' => $fileId
-                ? $this->getCatalogUrl($submission, 'view', [$format->getBestId(), $fileId])
+                ? $this->getCatalogUrl($submission, $publication, 'view', [$format->getBestId(), $fileId])
                 : $format->getData('urlRemote'),
         ];
     }
@@ -112,20 +117,29 @@ class OmpMetadataSource
         return $submission;
     }
 
-    private function getCatalogUrl(Submission $submission, string $operation = 'book', array $path = []): string
-    {
+    private function getCatalogUrl(
+        Submission $submission,
+        Publication $publication,
+        string $operation = 'book',
+        array $path = []
+    ): string {
         $contextId = (int) $submission->getData('contextId');
         $context = $this->contexts->getById($contextId);
         if (!$context) {
             throw new UnexpectedValueException('Missing OMP context ' . $contextId);
         }
+        $publicationId = $publication->getId();
+        $bookPath = $publicationId === $submission->getData('currentPublicationId')
+            ? [$submission->getBestId()]
+            : [$submission->getId(), 'version', $publicationId];
+
         return $this->request->getDispatcher()->url(
             $this->request,
             Application::ROUTE_PAGE,
             $context->getPath(),
             'catalog',
             $operation,
-            [$submission->getBestId(), ...$path]
+            [...$bookPath, ...$path]
         );
     }
 

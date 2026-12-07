@@ -1,6 +1,11 @@
 *
 !composer.json
 !composer.lock
+!autoload.php
+!tools/php-scoper/composer.json
+!tools/php-scoper/composer.lock
+!tools/php-scoper/scoper.inc.php
+!tools/php-scoper/isolate-autoload.php
 !ThothPlugin.php
 !ThothSettingsForm.php
 !version.xml

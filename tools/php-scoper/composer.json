@@ -1,0 +1,12 @@
+{
+    "require": {
+        "php": ">=7.4",
+        "humbug/php-scoper": "0.17.5"
+    },
+    "config": {
+        "platform": {
+            "php": "7.4.0"
+        },
+        "allow-plugins": false
+    }
+}

@@ -16,7 +16,7 @@
 
 namespace APP\plugins\generic\thoth\tests\classes\pkp;
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 
 use APP\plugins\generic\thoth\classes\factories\ThothChapterFactory;
 use APP\publication\Repository as PublicationRepository;
@@ -58,6 +58,8 @@ class OmpChapterMetadataSourceTest extends PKPTestCase
                     ->shouldReceive('getData')
                     ->with('submissionId')
                     ->andReturn(17)
+                    ->shouldReceive('getId')
+                    ->andReturn(17)
                     ->getMock()
             )
             ->getMock();
@@ -72,6 +74,9 @@ class OmpChapterMetadataSourceTest extends PKPTestCase
                     ->shouldReceive('getData')
                     ->with('contextId')
                     ->andReturn(99)
+                    ->shouldReceive('getData')
+                    ->with('currentPublicationId')
+                    ->andReturn(17)
                     ->shouldReceive('getBestId')
                     ->withAnyArgs()
                     ->andReturn(17)

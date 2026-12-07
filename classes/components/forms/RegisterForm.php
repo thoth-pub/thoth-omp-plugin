@@ -32,23 +32,12 @@ class RegisterForm extends FormComponent
 
     public $method = 'PUT';
 
-    public function __construct($action, $imprints, $workType, $errors)
+    public function __construct($action, $imprints, $workType, $errors, ?array $candidate = null)
     {
         $this->action = $action;
 
-        if (!empty($errors)) {
-            $this->addPage([
-                'id' => 'default',
-            ])->addGroup([
-                'id' => 'default',
-                'pageId' => 'default',
-            ]);
-
-            $this->addField(new \PKP\components\forms\FieldHTML('registerNotice', [
-                'description' => ThothValidationMessageFormatter::formatWarning($errors),
-                'groupId' => 'default',
-            ]));
-
+        if (!empty($errors) || $candidate !== null) {
+            $this->addValidationResult($errors, $candidate);
             return;
         }
 
@@ -110,15 +99,46 @@ class RegisterForm extends FormComponent
         ]));
     }
 
-    public function getOptions($list)
+    public function setPublicationVersions(int $publicationId, array $options): void
     {
-        $options = [];
-        foreach ($list as $value => $label) {
-            $options[] = [
-                'value' => $value,
-                'label' => $label,
-            ];
+        if (count($options) > 1) {
+            $nextField = $this->getField('thothImprintId') ?? $this->fields[0];
+            $this->addField(new FieldSelect('publicationId', [
+                'label' => __('plugins.generic.thoth.register.publicationVersion'),
+                'description' => __('plugins.generic.thoth.register.publicationVersion.description'),
+                'options' => $options,
+                'required' => true,
+                'groupId' => 'default',
+                'value' => $publicationId,
+            ]), [FIELD_POSITION_BEFORE, $nextField->name]);
+        } elseif (!isset($this->hiddenFields['workId'])) {
+            $this->addHiddenField('publicationId', $publicationId);
         }
-        return $options;
+    }
+
+    private function addValidationResult(array $errors, ?array $candidate): void
+    {
+        $page = ['id' => 'default'];
+        if ($candidate !== null) {
+            $page['submitButton'] = ['label' => __('plugins.generic.thoth.link')];
+        }
+        $this->addPage($page)->addGroup(['id' => 'default', 'pageId' => 'default']);
+
+        if ($errors) {
+            $this->addField(new FieldHTML('registerNotice', [
+                'description' => ThothValidationMessageFormatter::formatWarning($errors),
+                'groupId' => 'default',
+            ]));
+        }
+        if ($candidate === null) {
+            return;
+        }
+
+        $this->addField(new FieldHTML('linkDetails', [
+            'description' => $candidate['description'],
+            'groupId' => 'default',
+        ]));
+        $this->addHiddenField('workId', $candidate['workId']);
+        $this->addHiddenField('imprintId', $candidate['imprintId']);
     }
 }

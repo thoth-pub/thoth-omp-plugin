@@ -2,9 +2,10 @@
 
 namespace APP\plugins\generic\thoth\tests\classes\security;
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 
 use APP\plugins\generic\thoth\classes\security\ThothApiUrlValidator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PKP\tests\PKPTestCase;
 
 class ThothApiUrlValidatorTest extends PKPTestCase
@@ -16,9 +17,7 @@ class ThothApiUrlValidatorTest extends PKPTestCase
         self::assertTrue($validator->isSafe('https://api.example.test/graphql'));
     }
 
-    /**
-     * @dataProvider unsafeUrlProvider
-     */
+    #[DataProvider('unsafeUrlProvider')]
     public function testRejectsUnsafeEndpoint(string $url, array $resolvedAddresses): void
     {
         $validator = new ThothApiUrlValidator(fn () => $resolvedAddresses);

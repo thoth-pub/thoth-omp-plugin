@@ -12,7 +12,7 @@
 
 {assign var="uuid" value=""|uniqid|escape}
 <div id="register-{$uuid}" class="pkpWorkflow__thothRegisterModal">
-  <pkp-form v-bind="components.register" @set="set" />
+	<thoth-register-form v-bind="components.register" />
 	<script type="text/javascript">
 		pkp.registry.init('register-{$uuid}', 'Container', {$registerData|json_encode});
 	</script>

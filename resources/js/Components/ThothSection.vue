@@ -9,6 +9,9 @@
 			aria-hidden="true"
 		/>
 		<span class="ms-1 text-lg-normal">{{ statusLabel }}</span>
+		<PkpButton v-if="fetchError" is-link @click="fetchWorkStatus">
+			{{ t('common.refresh') }}
+		</PkpButton>
 		<PkpButton
 			v-if="actionVisibility.view"
 			is-link
@@ -83,6 +86,7 @@ const actionVisibility = computed(() =>
 		workNotFound: workNotFound.value,
 		fetchError: fetchError.value,
 		isPublished: isPublished.value,
+		isCurrentPublication: props.selectedPublicationId === props.submission.currentPublicationId,
 	}),
 );
 
@@ -111,7 +115,7 @@ const statusLabel = computed(() => {
 		return t('plugins.generic.thoth.status.notFound');
 	}
 	if (fetchError.value) {
-		return t('common.error');
+		return t('plugins.generic.thoth.status.linkedStatusUnavailable');
 	}
 	if (!workStatus.value) {
 		return '...';
@@ -218,10 +222,7 @@ function unlinkWork() {
 
 function openRegister() {
 	const {openSideModal} = useModal();
-	const sourceUrl = props.registerUrl.replace(
-		'__publicationId__',
-		props.selectedPublicationId,
-	);
+	const sourceUrl = props.registerUrl.replace('__publicationId__', props.selectedPublicationId);
 
 	openSideModal(
 		'LegacyAjax',

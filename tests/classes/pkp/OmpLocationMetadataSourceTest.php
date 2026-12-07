@@ -16,7 +16,7 @@
 
 namespace APP\plugins\generic\thoth\tests\classes\pkp;
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 
 use APP\plugins\generic\thoth\classes\factories\ThothLocationFactory;
 use APP\publication\Repository as PublicationRepository;
@@ -46,7 +46,7 @@ class OmpLocationMetadataSourceTest extends PKPTestCase
         return ['request'];
     }
 
-    private function setUpMockEnvironment()
+    private function setUpMockEnvironment(int $currentPublicationId = 99)
     {
         $publicationRepoMock = Mockery::mock(app(PublicationRepository::class))
             ->makePartial()
@@ -57,6 +57,8 @@ class OmpLocationMetadataSourceTest extends PKPTestCase
                     ->shouldReceive('getData')
                     ->with('submissionId')
                     ->andReturn(12)
+                    ->shouldReceive('getId')
+                    ->andReturn(99)
                     ->getMock()
             )
             ->getMock();
@@ -71,6 +73,11 @@ class OmpLocationMetadataSourceTest extends PKPTestCase
                     ->shouldReceive('getData')
                     ->with('contextId')
                     ->andReturn(99)
+                    ->shouldReceive('getData')
+                    ->with('currentPublicationId')
+                    ->andReturn($currentPublicationId)
+                    ->shouldReceive('getId')
+                    ->andReturn(12)
                     ->shouldReceive('getBestId')
                     ->withAnyArgs()
                     ->andReturn(12)
@@ -106,6 +113,8 @@ class OmpLocationMetadataSourceTest extends PKPTestCase
         $mockDispatcher = $this->getMockBuilder(\PKP\core\Dispatcher::class)
             ->onlyMethods(['url'])
             ->getMock();
+        $versionPath = $currentPublicationId === 99 ? [12] : [12, 'version', 99];
+        $urlPath = implode('/', $versionPath);
         $mockDispatcher->expects($this->any())
             ->method('url')
             ->willReturnMap([
@@ -115,12 +124,12 @@ class OmpLocationMetadataSourceTest extends PKPTestCase
                     'press',
                     'catalog',
                     'book',
-                    [12],
+                    $versionPath,
                     null,
                     null,
                     false,
                     null,
-                    'https://omp.publicknowledgeproject.org/press/catalog/book/12'
+                    "https://omp.publicknowledgeproject.org/press/catalog/book/{$urlPath}"
                 ],
                 [
                     $mockRequest,
@@ -128,12 +137,12 @@ class OmpLocationMetadataSourceTest extends PKPTestCase
                     'press',
                     'catalog',
                     'view',
-                    [12, 1, 1],
+                    [...$versionPath, 1, 1],
                     null,
                     null,
                     false,
                     null,
-                    'https://omp.publicknowledgeproject.org/press/catalog/view/12/1/1'
+                    "https://omp.publicknowledgeproject.org/press/catalog/view/{$urlPath}/1/1"
                 ]
             ]);
 
@@ -181,6 +190,23 @@ class OmpLocationMetadataSourceTest extends PKPTestCase
             'fullTextUrl' => 'https://omp.publicknowledgeproject.org/press/catalog/view/12/1/1',
             'locationPlatform' => LocationPlatform::OTHER
         ]), $thothLocation);
+    }
+
+    public function testLocationUrlsPointToTheVersionThatOwnsTheFormat(): void
+    {
+        $this->setUpMockEnvironment(currentPublicationId: 77);
+        $source = new \APP\plugins\generic\thoth\classes\pkp\OmpMetadataSource(
+            \APP\facades\Repo::submission(),
+            \APP\facades\Repo::publication(),
+            \APP\core\Application::getContextDAO(),
+            \PKP\db\DAORegistry::getDAO('PublicationFormatDAO'),
+            \APP\core\Application::get()->getRequest()
+        );
+
+        self::assertSame([
+            'landingPage' => 'https://omp.publicknowledgeproject.org/press/catalog/book/12/version/99',
+            'fullTextUrl' => 'https://omp.publicknowledgeproject.org/press/catalog/view/12/version/99/1/1',
+        ], $source->getLocationContext($this->mocks['publicationFormat'], 1));
     }
 
     public function testCreateThothLocationOmitsEmptyOptionalMetadata()
