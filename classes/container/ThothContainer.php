@@ -27,7 +27,7 @@ class ThothContainer extends Container
     private function __construct(int $contextId)
     {
         $this->register(new ThothRepositoryProvider($contextId));
-        $this->register(new ThothServiceProvider());
+        $this->register(new ThothServiceProvider($contextId));
     }
 
     public static function getInstance(?int $contextId = null): self

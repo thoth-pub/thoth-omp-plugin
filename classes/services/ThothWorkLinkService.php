@@ -88,7 +88,7 @@ class ThothWorkLinkService
         return $this->connection->transaction(function () use ($submission, $publicationId, $workId, $imprintId): bool {
             $contextId = (int) $submission->getData('contextId');
             $submissionId = $submission->getId();
-            // New registration takes the same press lock before creating a work.
+            // Wait for registrations and compensation before checking who owns this work.
             $this->connection->table('presses')->where('press_id', $contextId)->lockForUpdate()->first();
             $this->connection->table('submissions')->where('submission_id', $submissionId)->lockForUpdate()->first();
             $current = $this->submissions->get($submissionId, $contextId);

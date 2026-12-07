@@ -40,6 +40,12 @@ Thoth returns it, before registering chapter metadata or the relation. If any de
 OMP rolls back its local writes when registration fails. Thoth applies its own deletion rules, so
 some remote effects may remain. The service reports incomplete compensation to the caller.
 
+Registration and compensation take a shared lock on the press. Registrations for different
+submissions can run in parallel, while the exclusive submission lock serializes repeated attempts
+for the same submission. Linking an existing work takes an exclusive press lock before checking
+that the work is still available. Contributor lookup and creation or update use a separate,
+short-lived lock scoped to the press, since contributors can be shared by different books.
+
 ## Synchronizing a linked book
 
 `PublicationEditListener` sends selected changes to the catalogue entry, DOI, title and abstract

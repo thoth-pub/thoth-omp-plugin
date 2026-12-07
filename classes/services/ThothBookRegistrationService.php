@@ -104,8 +104,8 @@ class ThothBookRegistrationService
                 &$thothBookId,
                 &$createdChapterIds
             ): ?string {
-                // Keep a new work out of the link flow until registration finishes.
-                $this->connection->table('presses')->where('press_id', $contextId)->lockForUpdate()->first();
+                // Other submissions may register while link operations wait for the press.
+                $this->connection->table('presses')->where('press_id', $contextId)->sharedLock()->first();
                 $this->connection->table('submissions')->where('submission_id', $submissionId)->lockForUpdate()->first();
                 $current = $this->submissionRepository->get($submissionId, $contextId);
                 if (!$current || $current->getData('thothWorkId')) {
@@ -153,7 +153,7 @@ class ThothBookRegistrationService
     private function compensate(int $contextId, string $workId, array $chapterIds): array
     {
         return $this->connection->transaction(function () use ($contextId, $workId, $chapterIds): array {
-            $this->connection->table('presses')->where('press_id', $contextId)->lockForUpdate()->first();
+            $this->connection->table('presses')->where('press_id', $contextId)->sharedLock()->first();
             if ($this->submissionRepository->getIdsBySetting('thothWorkId', $workId, $contextId)->isNotEmpty()) {
                 return [];
             }

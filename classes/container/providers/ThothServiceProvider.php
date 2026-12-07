@@ -39,6 +39,7 @@ use APP\plugins\generic\thoth\classes\services\ThothBookRegistrationService;
 use APP\plugins\generic\thoth\classes\services\ThothBookService;
 use APP\plugins\generic\thoth\classes\services\ThothChapterService;
 use APP\plugins\generic\thoth\classes\services\ThothContributionService;
+use APP\plugins\generic\thoth\classes\services\ThothContributorLock;
 use APP\plugins\generic\thoth\classes\services\ThothContributorService;
 use APP\plugins\generic\thoth\classes\services\ThothFeatureVideoService;
 use APP\plugins\generic\thoth\classes\services\ThothFileUploadService;
@@ -58,6 +59,10 @@ use PKP\db\DAORegistry;
 
 class ThothServiceProvider implements ContainerProvider
 {
+    public function __construct(private int $contextId)
+    {
+    }
+
     public function register($container)
     {
         $container->singletonClass('notification', ThothNotification::class);
@@ -151,6 +156,10 @@ class ThothServiceProvider implements ContainerProvider
             'contributorService',
             'biographyService',
             'affiliationService',
+            fn () => new ThothContributorLock(
+                DB::connection(),
+                $this->contextId
+            ),
         ]);
 
         $container->singletonClass('contributorService', ThothContributorService::class, [
