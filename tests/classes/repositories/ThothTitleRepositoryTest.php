@@ -16,12 +16,17 @@
  * @brief Test class for the ThothTitleRepository class
  */
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 
 use PKP\tests\PKPTestCase;
 use ThothApi\GraphQL\Client as ThothClient;
 use ThothApi\GraphQL\Enums\MarkupFormat;
+use ThothApi\GraphQL\Inputs\NewTitle;
 use ThothApi\GraphQL\Inputs\PatchTitle as ThothTitle;
+use ThothOmp\Vendor\GuzzleHttp\Handler\MockHandler;
+use ThothOmp\Vendor\GuzzleHttp\HandlerStack;
+use ThothOmp\Vendor\GuzzleHttp\Middleware;
+use ThothOmp\Vendor\GuzzleHttp\Psr7\Response;
 
 import('plugins.generic.thoth.classes.repositories.ThothTitleRepository');
 
@@ -95,29 +100,6 @@ class ThothTitleRepositoryTest extends PKPTestCase
         $this->assertSame('0ee25017-980c-44ab-a18b-164b1bd31b8d', $repository->add($thothTitle));
     }
 
-    public function testAddHtmlTitleUsesHtmlMarkupFormat()
-    {
-        $thothTitle = new ThothTitle([
-            'workId' => 'e4b7d5af-1b5c-47cc-9382-c5b3f67972a8',
-            'localeCode' => 'EN',
-            'fullTitle' => '<em>My book title</em>: My subtitle',
-            'title' => '<em>My book title</em>',
-            'subtitle' => 'My subtitle',
-            'canonical' => true,
-        ]);
-
-        $mockThothClient = $this->getMockBuilder(ThothClient::class)
-            ->setMethods(['createTitle'])
-            ->getMock();
-        $mockThothClient->expects($this->once())
-            ->method('createTitle')
-            ->with(MarkupFormat::HTML, $thothTitle)
-            ->will($this->returnValue('0ee25017-980c-44ab-a18b-164b1bd31b8d'));
-        $repository = new ThothTitleRepository($mockThothClient);
-
-        $this->assertSame('0ee25017-980c-44ab-a18b-164b1bd31b8d', $repository->add($thothTitle));
-    }
-
     public function testEditTitle()
     {
         $thothPatchTitle = new ThothTitle([
@@ -168,28 +150,89 @@ class ThothTitleRepositoryTest extends PKPTestCase
         $this->assertSame('0ee25017-980c-44ab-a18b-164b1bd31b8d', $repository->edit($thothPatchTitle));
     }
 
-    public function testEditHtmlTitleUsesHtmlMarkupFormat()
-    {
-        $thothPatchTitle = new ThothTitle([
-            'titleId' => '0ee25017-980c-44ab-a18b-164b1bd31b8d',
+    /**
+     * @dataProvider htmlTitlePayloads
+     */
+    public function testHtmlTitlePayload(
+        string $operation,
+        string $title,
+        ?string $subtitle,
+        string $expectedTitle,
+        ?string $expectedSubtitle,
+        ?string $customFullTitle = null
+    ): void {
+        $data = [
             'workId' => 'e4b7d5af-1b5c-47cc-9382-c5b3f67972a8',
             'localeCode' => 'EN',
-            'fullTitle' => '<em>My updated title</em>: My updated subtitle',
-            'title' => '<em>My updated title</em>',
-            'subtitle' => 'My updated subtitle',
+            'fullTitle' => $customFullTitle ?? ($subtitle ? "{$title}: {$subtitle}" : $title),
+            'title' => $title,
+            'subtitle' => $subtitle,
             'canonical' => true,
+        ];
+        $titleId = '0ee25017-980c-44ab-a18b-164b1bd31b8d';
+        if ($operation === 'edit') {
+            $data['titleId'] = $titleId;
+        }
+        $thothTitle = $operation === 'add' ? new NewTitle($data) : new ThothTitle($data);
+        $expectedFullTitle = $expectedSubtitle ? "{$expectedTitle}: {$expectedSubtitle}" : $expectedTitle;
+        $expectedData = array_replace($data, [
+            'fullTitle' => $customFullTitle ?? $expectedFullTitle,
+            'title' => $expectedTitle,
+            'subtitle' => $expectedSubtitle,
         ]);
 
-        $mockThothClient = $this->getMockBuilder(ThothClient::class)
-            ->setMethods(['updateTitle'])
-            ->getMock();
-        $mockThothClient->expects($this->once())
-            ->method('updateTitle')
-            ->with(MarkupFormat::HTML, $thothPatchTitle)
-            ->will($this->returnValue('0ee25017-980c-44ab-a18b-164b1bd31b8d'));
-        $repository = new ThothTitleRepository($mockThothClient);
+        $mutation = $operation === 'add' ? 'createTitle' : 'updateTitle';
+        $response = json_encode(['data' => [$mutation => ['titleId' => $titleId]]], JSON_THROW_ON_ERROR);
+        $history = [];
+        $handler = HandlerStack::create(new MockHandler([new Response(200, [], $response)]));
+        $handler->push(Middleware::history($history));
+        $repository = new ThothTitleRepository(new ThothClient(['handler' => $handler]));
 
-        $this->assertSame('0ee25017-980c-44ab-a18b-164b1bd31b8d', $repository->edit($thothPatchTitle));
+        $repository->$operation($thothTitle);
+
+        $request = json_decode((string) $history[0]['request']->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertStringContainsString($mutation, $request['query']);
+        $this->assertSame(MarkupFormat::HTML, $request['variables']['markupFormat']);
+        $this->assertSame($expectedData, $request['variables']['data']);
+        $this->assertSame($data, $thothTitle->getAllData());
+    }
+
+    public static function htmlTitlePayloads(): iterable
+    {
+        $cases = [
+            'markup only in the title' => [
+                '<em>Book</em>',
+                'Research & practice &amp; 1 < 2',
+                '<em>Book</em>',
+                '<span>Research &amp; practice &amp; 1 &lt; 2</span>',
+            ],
+            'markup only in the subtitle' => [
+                'Study of X <Y',
+                '<strong>Subtitle</strong>',
+                '<span>Study of X &lt;Y</span>',
+                '<strong>Subtitle</strong>',
+            ],
+            'markup in both fields' => [
+                '<em>Book</em>',
+                '<strong>Subtitle</strong>',
+                '<em>Book</em>',
+                '<strong>Subtitle</strong>',
+            ],
+            'custom full title' => [
+                '<em>Book</em>',
+                'Subtitle',
+                '<em>Book</em>',
+                '<span>Subtitle</span>',
+                '<em>A different full title</em>',
+            ],
+            'absent subtitle' => ['<em>Book</em>', null, '<em>Book</em>', null],
+            'empty subtitle' => ['<em>Book</em>', '', '<em>Book</em>', null],
+        ];
+        foreach (['add', 'edit'] as $operation) {
+            foreach ($cases as $name => $fields) {
+                yield "{$operation} with {$name}" => [$operation, ...$fields];
+            }
+        }
     }
 
     public function testDeleteTitle()

@@ -14,7 +14,7 @@
  * @brief Utility class to package all plugin container bindings for repositories
  */
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 
 use ThothApi\GraphQL\Client;
 

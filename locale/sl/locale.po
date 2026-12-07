@@ -42,14 +42,14 @@ msgstr "Povezava z URL-jem API-ja Thoth po meri ni uspela. Preverite, ali je URL
 msgid "plugins.generic.thoth.settings.token"
 msgstr "Osebni dostopni žeton"
 
+msgid "plugins.generic.thoth.settings.savedToken"
+msgstr "Žeton je shranjen. Če ga želite obdržati, pustite polje prazno. Ob spremembi naslova API-ja vnesite žeton."
+
 msgid "plugins.generic.thoth.settings.invalidCredentials"
 msgstr "Neveljaven osebni dostopni žeton"
 
 msgid "plugins.generic.thoth.settings.secretKeyEmpty"
 msgstr "Skrbnik spletnega mesta mora v konfiguracijski datoteki nastaviti skrivnost ('api_key_secret')."
-
-msgid "plugins.generic.thoth.credentialsMissing"
-msgstr "Osebni dostopni žeton za Thoth ni nastavljen."
 
 msgid "plugins.generic.thoth.field.place.label"
 msgstr "Kraj objave"
@@ -74,9 +74,6 @@ msgstr "Monografija"
 
 msgid "plugins.generic.thoth.workType.textbook"
 msgstr "Učbenik"
-
-msgid "plugins.generic.thoth.thothBook"
-msgstr "Knjiga v Thothu: "
 
 msgid "plugins.generic.thoth.imprint"
 msgstr "Kolofon"
@@ -108,20 +105,11 @@ msgstr "Povezave z delom ni mogoče prekiniti, ker delo še vedno obstaja v Thot
 msgid "plugins.generic.thoth.register"
 msgstr "Registriraj"
 
-msgid "plugins.generic.thoth.register.label"
-msgstr "Registracija v Thothu"
-
 msgid "plugins.generic.thoth.register.warning"
 msgstr "Metapodatkov prispevka ni mogoče poslati v Thoth zaradi naslednjih napak:"
 
 msgid "plugins.generic.thoth.validation.isbn"
 msgstr "\"{$isbn}\" formata publikacije \"{$formatName}\" ni veljaven ISBN-13."
-
-msgid "plugins.generic.thoth.validation.doiExists"
-msgstr "Delo z DOI-jem \"{$doi}\" že obstaja."
-
-msgid "plugins.generic.thoth.validation.doiNotFound"
-msgstr "Dela z DOI-jem \"{$doi}\" ni bilo mogoče najti."
 
 msgid "plugins.generic.thoth.validation.landingPageExists"
 msgstr "Delo s pristajalno stranjo \"{$landingPage}\" že obstaja."
@@ -210,17 +198,50 @@ msgstr "Temeljna sprememba"
 msgid "plugins.generic.thoth.register.error.log"
 msgstr "Napaka pri registraciji metapodatkov v Thothu: {$reason}"
 
+msgid "plugins.generic.thoth.register.failed"
+msgstr "Registracija v sistemu Thoth ni uspela."
+
+msgid "plugins.generic.thoth.register.partial"
+msgstr "Registracija ni uspela in nekateri zapisi so morda še vedno v sistemu Thoth. Pred ponovnim poskusom se obrnite na podporo sistema Thoth."
+
+msgid "plugins.generic.thoth.register.remoteError"
+msgstr "Thoth je med registracijo vrnil napako."
+
+msgid "plugins.generic.thoth.register.permissionDenied"
+msgstr "Thoth je zavrnil zahtevo za registracijo. Preverite poverilnice vtičnika in dovoljenja v sistemu Thoth."
+
+msgid "plugins.generic.thoth.register.duplicateDoi"
+msgstr "DOI je že registriran v sistemu Thoth."
+
+msgid "plugins.generic.thoth.register.unsupportedFormat"
+msgstr "Thoth je zavrnil format poslane vsebine."
+
+msgid "plugins.generic.thoth.register.errorTarget"
+msgstr "{$target}: {$reason}"
+
+msgid "plugins.generic.thoth.register.target.book"
+msgstr "Knjiga"
+
+msgid "plugins.generic.thoth.register.chapterError"
+msgstr "Napaka pri registraciji poglavja {$chapter}: {$reason}"
+
+msgid "plugins.generic.thoth.register.bookError"
+msgstr "Napaka pri registraciji knjige: {$reason}"
+
+msgid "plugins.generic.thoth.register.bookErrorWithTitle"
+msgstr "Napaka pri registraciji knjige {$title}: {$reason}"
+
+msgid "plugins.generic.thoth.register.target.title"
+msgstr "Naslov"
+
+msgid "plugins.generic.thoth.register.target.publicationFormat"
+msgstr "Format publikacije"
+
 msgid "plugins.generic.thoth.update"
 msgstr "Posodobi metapodatke"
 
-msgid "plugins.generic.thoth.update.success"
-msgstr "Metapodatki so bili uspešno posodobljeni v Thothu."
-
 msgid "plugins.generic.thoth.update.success.log"
 msgstr "Metapodatki prispevka so bili posodobljeni v Thothu."
-
-msgid "plugins.generic.thoth.update.error"
-msgstr "Pri posodabljanju metapodatkov v Thothu je prišlo do težave. Poskusite znova pozneje."
 
 msgid "plugins.generic.thoth.update.error.log"
 msgstr "Napaka pri posodabljanju metapodatkov v Thothu: {$reason}"
@@ -350,3 +371,33 @@ msgstr "Preklicano"
 
 msgid "plugins.generic.thoth.register.forthcomingNotice"
 msgstr "Ti naslovi bodo v Thoth označeni kot \"Forthcoming\", da lahko založnik pregleda trenutne metapodatke v zaledju Thoth. Naslove je treba v Thoth nastaviti na \"Active\", da bodo vključeni v povezane delovne procese."
+
+msgid "plugins.generic.thoth.validation.doiExists"
+msgstr "Delo z DOI-jem \"{$doi}\" že obstaja."
+
+msgid "plugins.generic.thoth.link"
+msgstr "Poveži"
+
+msgid "plugins.generic.thoth.link.confirm"
+msgstr "Ali želite to obstoječo knjigo povezati s prispevkom? Po potrditvi bodo metapodatki iz OMP sinhronizirani s Thothom. Metapodatki in poglavja, ki obstajajo samo v Thothu, bodo morda odstranjeni."
+
+msgid "plugins.generic.thoth.link.denied"
+msgstr "Poverilnica vtičnika ne dovoljuje urejanja del te založniške znamke."
+
+msgid "plugins.generic.thoth.link.changed"
+msgstr "Prispevek, delo ali založniška znamka se je spremenila. Znova odprite obrazec za registracijo in preverite podatke."
+
+msgid "plugins.generic.thoth.link.usedByAnotherSubmission"
+msgstr "To delo je že povezano z drugim prispevkom te založbe."
+
+msgid "plugins.generic.thoth.link.synchronizationFailed"
+msgstr "Delo je bilo povezano, vendar sinhronizacija metapodatkov ni uspela. Za ponovni poskus uporabite Posodobi metapodatke."
+
+msgid "plugins.generic.thoth.register.publicationVersion"
+msgstr "Različica publikacije"
+
+msgid "plugins.generic.thoth.register.publicationVersion.description"
+msgstr "Ta publikacija ima več različic. Izberite različico, katere metapodatke želite registrirati v Thothu."
+
+msgid "plugins.generic.thoth.register.publicationVersion.option"
+msgstr "Različica {$version}"

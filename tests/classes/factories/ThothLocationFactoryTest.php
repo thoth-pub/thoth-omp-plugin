@@ -1,6 +1,6 @@
 <?php
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 /**
  * @file plugins/generic/thoth/tests/classes/factories/ThothLocationFactoryTest.php
  *
@@ -54,6 +54,8 @@ class ThothLocationFactoryTest extends PKPTestCase
                     ->shouldReceive('getData')
                     ->with('submissionId')
                     ->andReturn(12)
+                    ->shouldReceive('getId')
+                    ->andReturn(99)
                     ->getMock()
             )
             ->getMock();
@@ -67,6 +69,9 @@ class ThothLocationFactoryTest extends PKPTestCase
                 Mockery::mock(\APP\submission\Submission::class)
                     ->shouldReceive('getData')
                     ->with('contextId')
+                    ->andReturn(99)
+                    ->shouldReceive('getData')
+                    ->with('currentPublicationId')
                     ->andReturn(99)
                     ->shouldReceive('getBestId')
                     ->withAnyArgs()

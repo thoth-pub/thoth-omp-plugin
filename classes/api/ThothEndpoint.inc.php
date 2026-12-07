@@ -17,30 +17,52 @@
 use APP\core\Application;
 use APP\facades\Repo;
 use APP\i18n\AppLocale;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use PKP\db\DAORegistry;
+use PKP\security\authorization\AuthorizationPolicy;
+use PKP\security\authorization\StageRolePolicy;
 use PKP\security\Role;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use ThothApi\Exception\QueryException;
 
+import('plugins.generic.thoth.classes.api.ThothRegistrationPolicy');
 import('plugins.generic.thoth.classes.facades.ThothService');
 import('plugins.generic.thoth.classes.facades.ThothRepo');
 import('plugins.generic.thoth.classes.exceptions.MetadataSynchronizationException');
+import('plugins.generic.thoth.classes.exceptions.ThothChapterCleanupException');
+import('plugins.generic.thoth.classes.exceptions.ThothRegistrationException');
 import('plugins.generic.thoth.classes.notification.ThothNotification');
 import('plugins.generic.thoth.classes.services.ThothMeCacheService');
-import('plugins.generic.thoth.classes.services.ThothWorkLinkService');
 
 require_once __DIR__ . '/../notification/ThothErrorFormatter.inc.php';
 
 class ThothEndpoint
 {
+    /** @var string[] Routes that act on one submission and need the core SubmissionAccessPolicy */
+    public const SUBMISSION_ACCESS_ROUTES = [
+        'getWorkStatus', 'unlinkWork', 'synchronize', 'uploadFeatureVideo', 'linkWork', 'register',
+    ];
+
+    /** @var string[] Routes that edit one publication and need the core PublicationWritePolicy */
+    public const PUBLICATION_WRITE_ROUTES = ['synchronize', 'linkWork'];
+
     public function addEndpoints($hookName, $args)
     {
         $endpoints = & $args[0];
         $handler = $args[1];
 
-        if (!is_a($handler, 'APP\API\v1\_submissions\BackendSubmissionsHandler')) {
-            return false;
+        if (is_a($handler, 'APP\API\v1\_submissions\BackendSubmissionsHandler')) {
+            $this->addBackendEndpoints($endpoints);
+        } elseif (is_a($handler, 'PKP\API\v1\submissions\PKPSubmissionHandler')) {
+            $this->addSubmissionEndpoints($endpoints, $handler);
         }
 
+        return false;
+    }
+
+    private function addBackendEndpoints(&$endpoints)
+    {
         $rootPattern = '/{contextPath}/api/{version}/_submissions';
 
         $endpoints['PUT'][] = [
@@ -51,63 +73,76 @@ class ThothEndpoint
                 Role::ROLE_ID_MANAGER,
             ],
         ];
+    }
+
+    /**
+     * Routes on the submissions API, whose handler applies SubmissionAccessPolicy
+     * to the route names listed in requiresSubmissionAccess.
+     */
+    private function addSubmissionEndpoints(&$endpoints, $handler)
+    {
+        $rootPattern = $handler->getEndpointPattern();
+        $roles = [
+            Role::ROLE_ID_SITE_ADMIN,
+            Role::ROLE_ID_MANAGER,
+            Role::ROLE_ID_SUB_EDITOR,
+            Role::ROLE_ID_ASSISTANT,
+        ];
+
+        $endpoints['PUT'][] = [
+            'pattern' => "{$rootPattern}/{submissionId:\d+}/register",
+            'handler' => [$this, 'register'],
+            'roles' => ThothRegistrationPolicy::ROLES,
+        ];
 
         $endpoints['GET'][] = [
             'pattern' => "{$rootPattern}/{submissionId:\d+}/thothWorkStatus",
             'handler' => [$this, 'getWorkStatus'],
-            'roles' => [
-                Role::ROLE_ID_SITE_ADMIN,
-                Role::ROLE_ID_MANAGER,
-                Role::ROLE_ID_SUB_EDITOR,
-                Role::ROLE_ID_ASSISTANT,
-            ],
+            'roles' => $roles,
         ];
 
         $endpoints['DELETE'][] = [
             'pattern' => "{$rootPattern}/{submissionId:\d+}/thothWork",
             'handler' => [$this, 'unlinkWork'],
-            'roles' => [
-                Role::ROLE_ID_SITE_ADMIN,
-                Role::ROLE_ID_MANAGER,
-                Role::ROLE_ID_SUB_EDITOR,
-                Role::ROLE_ID_ASSISTANT,
-            ],
+            'roles' => $roles,
         ];
 
         $endpoints['PUT'][] = [
             'pattern' => "{$rootPattern}/{submissionId:\d+}/publications/{publicationId:\d+}/synchronize",
             'handler' => [$this, 'synchronize'],
-            'roles' => [
-                Role::ROLE_ID_SITE_ADMIN,
-                Role::ROLE_ID_MANAGER,
-                Role::ROLE_ID_SUB_EDITOR,
-                Role::ROLE_ID_ASSISTANT,
-            ],
+            'roles' => $roles,
+        ];
+
+        $endpoints['PUT'][] = [
+            'pattern' => "{$rootPattern}/{submissionId:\d+}/publications/{publicationId:\d+}/linkThothWork",
+            'handler' => [$this, 'linkWork'],
+            'roles' => [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER],
         ];
 
         $endpoints['POST'][] = [
             'pattern' => "{$rootPattern}/{submissionId:\d+}/featureVideo",
             'handler' => [$this, 'uploadFeatureVideo'],
-            'roles' => [
-                Role::ROLE_ID_SITE_ADMIN,
-                Role::ROLE_ID_MANAGER,
-                Role::ROLE_ID_SUB_EDITOR,
-                Role::ROLE_ID_ASSISTANT,
-            ],
+            'roles' => $roles,
         ];
 
-        return false;
+        $handler->requiresSubmissionAccess = array_values(array_unique(array_merge(
+            $handler->requiresSubmissionAccess,
+            self::SUBMISSION_ACCESS_ROUTES
+        )));
+        $handler->requiresPublicationWriteAccess = array_values(array_unique(array_merge(
+            $handler->requiresPublicationWriteAccess,
+            self::PUBLICATION_WRITE_ROUTES
+        )));
     }
 
     public function register($slimRequest, $response, $args)
     {
         $request = Application::get()->getRequest();
-        $handler = $request->getRouter()->getHandler();
         $submissionId = (int) $args['submissionId'];
         $submission = Repo::submission()->get($submissionId);
-        $params = $slimRequest->getParsedBody();
+        $params = (array) $slimRequest->getParsedBody();
 
-        $thothImprintId = $params['thothImprintId'];
+        $thothImprintId = $params['thothImprintId'] ?? null;
         if (!$thothImprintId) {
             return $response->withStatus(400)->withJson(
                 ['thothImprintId' => [__('plugins.generic.thoth.imprint.required')]]
@@ -127,11 +162,28 @@ class ThothEndpoint
             return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
         }
 
+        $registrationPolicy = new ThothRegistrationPolicy();
+        $authorizedContext = $request->getRouter()->getHandler()->getAuthorizedContext();
+        $registrationPolicy->setAuthorizedContext($authorizedContext);
+        if ($registrationPolicy->effect() !== AuthorizationPolicy::AUTHORIZATION_PERMIT) {
+            return $response->withStatus(403)->withJsonError('user.authorization.accessibleWorkflowStage');
+        }
+
         if ($submission->getData('thothWorkId')) {
             return $response->withStatus(403)->withJsonError('plugins.generic.thoth.api.403.alreadyRegistered');
         }
 
-        $publication = $submission->getCurrentPublication();
+        if (array_key_exists('publicationId', $params)) {
+            $publicationId = $params['publicationId'];
+            $validId = (is_int($publicationId) || is_string($publicationId))
+                && filter_var($publicationId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false;
+            $publication = $validId ? Repo::publication()->get((int) $publicationId, (int) $submission->getId()) : null;
+        } else {
+            $publication = $submission->getCurrentPublication();
+        }
+        if (!$publication) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
 
         $failure = [
             'id' => $submission->getId(),
@@ -142,7 +194,7 @@ class ThothEndpoint
             $failure['errors'] = ThothService::book()->validate($publication);
         } catch (Exception $e) {
             ThothErrorFormatter::log($e, ['action' => __METHOD__]);
-            $failure['errors'][] = ThothErrorFormatter::message(__('plugins.generic.thoth.connectionError'), $e);
+            $failure['errors'][] = ThothErrorFormatter::registrationMessage($e);
         }
 
         if ($failure['errors']) {
@@ -151,36 +203,40 @@ class ThothEndpoint
 
         AppLocale::requireComponents(LOCALE_COMPONENT_PKP_SUBMISSION, LOCALE_COMPONENT_APP_SUBMISSION);
 
-        $disableNotification = $params['disableNotification'] ?? false;
-        $registrationResult = null;
+        $disableNotification = (bool) ($params['disableNotification'] ?? false);
         try {
-            $thothBookRegistrationService = ThothService::bookRegistration();
-            $registrationResult = $thothBookRegistrationService->register($publication, $thothImprintId);
-            $thothBookId = $registrationResult->getWorkId();
-            Repo::submission()->edit($submission, ['thothWorkId' => $thothBookId]);
-            $this->handleNotification(
-                $request,
-                $submission,
-                true,
-                $disableNotification,
-                null,
-                $registrationResult->getWarning()
+            $registrationResult = ThothService::bookRegistration()->register(
+                $publication,
+                $thothImprintId,
+                static function (string $workId, $current): void {
+                    Repo::submission()->edit($current, ['thothWorkId' => $workId]);
+                }
             );
-        } catch (QueryException $e) {
-            if ($registrationResult !== null) {
-                $thothBookRegistrationService->deleteRegisteredEntry($registrationResult);
-            }
-            $this->handleNotification(
+        } catch (Throwable $e) {
+            $message = ThothErrorFormatter::registrationMessage($e, $publication);
+            (new ThothNotification())->notifyRegistrationError(
                 $request,
                 $submission,
-                false,
-                $disableNotification,
                 $e,
-                $registrationResult ? $registrationResult->getWarning() : null
+                $message,
+                $disableNotification || (bool) ($params['disableErrorNotification'] ?? false)
             );
-            $failure['errors'][] = __('plugins.generic.thoth.register.error.log', ['reason' => ThothErrorFormatter::reason($e)]);
-            return $response->withStatus(403)->withJson($failure);
+            $failure['errors'][] = $message;
+            if ($e instanceof QueryException || $e instanceof ThothChapterRegistrationException) {
+                return $response->withStatus(403)->withJson($failure);
+            }
+            $failure['errorMessage'] = $message;
+            return $response->withStatus(500)->withJson($failure);
         }
+
+        $this->handleNotification(
+            $request,
+            $submission,
+            true,
+            $disableNotification,
+            null,
+            $registrationResult->getWarning()
+        );
 
         $submission = Repo::submission()->get($submission->getId());
 
@@ -208,6 +264,9 @@ class ThothEndpoint
         }
         if (!$context || (int) $submission->getData('contextId') !== (int) $context->getId() || !$user) {
             return $response->withStatus(403)->withJsonError('api.submissions.403.contextRequired');
+        }
+        if (!$this->canEditPublication($request, $submission)) {
+            return $response->withStatus(403)->withJsonError('api.submissions.403.userCantEdit');
         }
 
         $params = (array) $slimRequest->getParsedBody();
@@ -267,7 +326,7 @@ class ThothEndpoint
         }
 
         try {
-            $workStatus = (new ThothWorkLinkService(ThothRepo::work()))->getStatus($thothWorkId);
+            $workStatus = ThothService::workLink()->getStatus($thothWorkId);
             if ($workStatus === null) {
                 return $response->withStatus(404)->withJson([
                     'error' => __('plugins.generic.thoth.status.notFound'),
@@ -285,6 +344,53 @@ class ThothEndpoint
         }
     }
 
+    public function linkWork($slimRequest, $response, $args)
+    {
+        $request = Application::get()->getRequest();
+        $context = $request->getContext();
+        if (!$context) {
+            return $response->withStatus(403)->withJsonError('api.submissions.403.contextRequired');
+        }
+
+        $submission = Repo::submission()->get((int) $args['submissionId'], (int) $context->getId());
+        if (!$submission) {
+            return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+        }
+
+        $params = $slimRequest->getParsedBody();
+        $workId = $params['workId'] ?? null;
+        $imprintId = $params['imprintId'] ?? null;
+        $publicationId = (int) $args['publicationId'];
+        if (!Str::isUuid($workId) || !Str::isUuid($imprintId)) {
+            return $response->withStatus(422)->withJsonError('plugins.generic.thoth.link.changed');
+        }
+
+        try {
+            $linked = ThothService::workLink()->link($submission, $publicationId, $workId, $imprintId);
+        } catch (HttpException $e) {
+            return $response->withStatus($e->getStatusCode())->withJsonError($e->getMessage());
+        } catch (QueryException $e) {
+            ThothErrorFormatter::log($e, ['action' => __METHOD__]);
+            return $response->withStatus(502)->withJsonError('plugins.generic.thoth.connectionError');
+        }
+
+        if ($linked) {
+            try {
+                $warning = $this->synchronizeLinkedMetadata($submission, $publicationId, $workId, true);
+            } catch (Throwable $e) {
+                ThothErrorFormatter::log($e, ['action' => __METHOD__]);
+                return $response->withJson([
+                    'status' => true,
+                    'warning' => __('plugins.generic.thoth.link.synchronizationFailed'),
+                ], 200);
+            }
+
+            $this->handleNotification($request, $submission, true, false, null, $warning);
+        }
+
+        return $response->withJson(['status' => true], 200);
+    }
+
     public function unlinkWork($slimRequest, $response, $args)
     {
         $request = Application::get()->getRequest();
@@ -294,13 +400,17 @@ class ThothEndpoint
             return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
         }
 
+        if (!$this->canEditPublication($request, $submission)) {
+            return $response->withStatus(403)->withJsonError('api.submissions.403.userCantEdit');
+        }
+
         $thothWorkId = $submission->getData('thothWorkId');
         if (!$thothWorkId) {
             return $response->withStatus(404)->withJsonError('plugins.generic.thoth.status.unregistered');
         }
 
         try {
-            $workStatus = (new ThothWorkLinkService(ThothRepo::work()))->getStatus($thothWorkId);
+            $workStatus = ThothService::workLink()->getStatus($thothWorkId);
             if ($workStatus !== null) {
                 return $response->withStatus(409)->withJsonError('plugins.generic.thoth.unlink.existingWork');
             }
@@ -312,9 +422,24 @@ class ThothEndpoint
             ]);
         }
 
-        Repo::submission()->edit($submission, ['thothWorkId' => null]);
+        return DB::connection()->transaction(function () use ($submission, $thothWorkId, $response) {
+            $submissionId = (int) $submission->getId();
+            $contextId = (int) $submission->getData('contextId');
+            DB::connection()->table('submissions')->where('submission_id', $submissionId)->lockForUpdate()->first();
+            $current = Repo::submission()->get($submissionId, $contextId);
+            if (!$current || (int) $current->getData('contextId') !== $contextId) {
+                return $response->withStatus(404)->withJsonError('api.404.resourceNotFound');
+            }
+            $currentWorkId = $current->getData('thothWorkId');
+            if ($currentWorkId && $currentWorkId !== $thothWorkId) {
+                return $response->withStatus(409)->withJsonError('plugins.generic.thoth.link.changed');
+            }
+            if ($currentWorkId) {
+                Repo::submission()->edit($current, ['thothWorkId' => null]);
+            }
 
-        return $response->withJson(['status' => true], 200);
+            return $response->withJson(['status' => true], 200);
+        });
     }
 
     public function synchronize($slimRequest, $response, $args)
@@ -342,12 +467,22 @@ class ThothEndpoint
         }
 
         try {
-            $warning = ThothService::metadataSynchronization()->synchronize($publication, $thothWorkId);
+            $warning = $this->synchronizeLinkedMetadata($submission, (int) $publication->getId(), $thothWorkId);
             $this->handleNotification($request, $submission, true, false, null, $warning);
+        } catch (HttpException $exception) {
+            return $response->withStatus($exception->getStatusCode())->withJsonError($exception->getMessage());
         } catch (MetadataSynchronizationException $exception) {
             return $response->withStatus(409)->withJsonError(
                 'plugins.generic.thoth.synchronize.ambiguousMetadata'
             );
+        } catch (ThothChapterCleanupException $exception) {
+            ThothErrorFormatter::log($exception, ['action' => __METHOD__]);
+            $message = ThothErrorFormatter::message('', $exception->getMessage(), true);
+            $this->handleNotification($request, $submission, false, false, $message);
+            return $response->withStatus(500)->withJson([
+                'error' => 'plugins.generic.thoth.connectionError',
+                'errorMessage' => $message,
+            ]);
         } catch (QueryException $exception) {
             $this->handleNotification($request, $submission, false, false, $exception);
             return $response->withStatus(500)->withJson([
@@ -357,6 +492,87 @@ class ThothEndpoint
         }
 
         return $response->withJson(['status' => true], 200);
+    }
+
+    private function synchronizeLinkedMetadata(
+        $submission,
+        int $publicationId,
+        string $workId,
+        bool $currentOnly = false
+    ) {
+        $result = DB::connection()->transaction(function () use (
+            $submission,
+            $publicationId,
+            $workId,
+            $currentOnly
+        ) {
+            $submissionId = (int) $submission->getId();
+            $contextId = (int) $submission->getData('contextId');
+            DB::connection()->table('submissions')->where('submission_id', $submissionId)->lockForUpdate()->first();
+            $current = Repo::submission()->get($submissionId, $contextId);
+            if (
+                !$current || (int) $current->getData('contextId') !== $contextId
+                || $current->getData('thothWorkId') !== $workId
+            ) {
+                throw new HttpException(409, 'plugins.generic.thoth.link.changed');
+            }
+            $publication = $currentOnly ? $current->getCurrentPublication() : Repo::publication()->get($publicationId);
+            if (
+                !$publication || (int) $publication->getId() !== $publicationId
+                || (int) $publication->getData('submissionId') !== $submissionId
+            ) {
+                throw new HttpException(409, 'plugins.generic.thoth.link.changed');
+            }
+
+            try {
+                return ThothService::metadataSynchronization()->synchronize($publication, $workId);
+            } catch (Throwable $e) {
+                // Keep local changes for metadata steps that already succeeded in Thoth.
+                return $e;
+            }
+        });
+
+        if ($result instanceof Throwable) {
+            throw $result;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Same checks as the core PublicationWritePolicy without the publication lookup: a role
+     * assigned to the current stage of the submission (StageRolePolicy, which managers and site
+     * admins pass by their context role), then PublicationCanBeEditedPolicy: site admins, or users
+     * allowed by Repo::submission()->canEditPublication(), i.e. managers or users whose stage
+     * assignment can change metadata.
+     */
+    protected function canEditPublication($request, $submission)
+    {
+        $authorizedContext = (array) $request->getRouter()->getHandler()->getAuthorizedContext();
+        // The core stores the context objects as references: unset before replacing the submission
+        // so the authorized context of the handler is not changed.
+        unset($authorizedContext[Application::ASSOC_TYPE_SUBMISSION]);
+        $authorizedContext[Application::ASSOC_TYPE_SUBMISSION] = $submission;
+        $stageRolePolicy = new StageRolePolicy([
+            Role::ROLE_ID_MANAGER,
+            Role::ROLE_ID_SITE_ADMIN,
+            Role::ROLE_ID_SUB_EDITOR,
+            Role::ROLE_ID_ASSISTANT,
+            Role::ROLE_ID_AUTHOR,
+        ]);
+        $stageRolePolicy->setAuthorizedContext($authorizedContext);
+        if ($stageRolePolicy->effect() !== AuthorizationPolicy::AUTHORIZATION_PERMIT) {
+            return false;
+        }
+
+        $userRoles = (array) ($authorizedContext[Application::ASSOC_TYPE_USER_ROLES] ?? []);
+        if (in_array(Role::ROLE_ID_SITE_ADMIN, $userRoles)) {
+            return true;
+        }
+
+        $user = $request->getUser();
+
+        return $user && Repo::submission()->canEditPublication((int) $submission->getId(), (int) $user->getId());
     }
 
     protected function isSubmissionInContext($submission, $context)

@@ -31,14 +31,14 @@ msgstr "Não foi possível conectar à URL da API personalizada do Thoth. Verifi
 msgid "plugins.generic.thoth.settings.token"
 msgstr "Token de acesso pessoal"
 
+msgid "plugins.generic.thoth.settings.savedToken"
+msgstr "Já existe um token cadastrado. Deixe o campo vazio para mantê-lo. Informe um token ao mudar o endereço da API."
+
 msgid "plugins.generic.thoth.settings.invalidCredentials"
 msgstr "Token de acesso pessoal inválido"
 
 msgid "plugins.generic.thoth.settings.secretKeyEmpty"
 msgstr "O administrador do seu site deve definir um segredo no arquivo de configuração ('api_key_secret')."
-
-msgid "plugins.generic.thoth.credentialsMissing"
-msgstr "Token de acesso pessoal do Thoth não configurado."
 
 msgid "plugins.generic.thoth.field.place.label"
 msgstr "Local de Publicação"
@@ -63,9 +63,6 @@ msgstr "Monografia"
 
 msgid "plugins.generic.thoth.workType.textbook"
 msgstr "Livro de Texto"
-
-msgid "plugins.generic.thoth.thothBook"
-msgstr "Livro Thoth: "
 
 msgid "plugins.generic.thoth.imprint"
 msgstr "Impressão"
@@ -97,20 +94,11 @@ msgstr "A obra não pode ser desvinculada porque ainda existe na Thoth."
 msgid "plugins.generic.thoth.register"
 msgstr "Registrar"
 
-msgid "plugins.generic.thoth.register.label"
-msgstr "Registro em Thoth"
-
 msgid "plugins.generic.thoth.register.warning"
 msgstr "Os metadados da submissão não podem ser enviados para Thoth devido aos seguintes erros:"
 
 msgid "plugins.generic.thoth.validation.isbn"
 msgstr "\"{$isbn}\" do formato de publicação \"{$formatName}\" não é um ISBN-13 válido."
-
-msgid "plugins.generic.thoth.validation.doiExists"
-msgstr "Um trabalho com o DOI \"{$doi}\" já existe."
-
-msgid "plugins.generic.thoth.validation.doiNotFound"
-msgstr "Não foi possível encontrar uma monografia ou capítulo no Thoth com o DOI \"{$doi}\"."
 
 msgid "plugins.generic.thoth.validation.landingPageExists"
 msgstr "Um trabalho com a página de destino \"{$landingPage}\" já existe."
@@ -133,17 +121,50 @@ msgstr "Houve um problema ao enviar os metadados da submissão para Thoth. Por f
 msgid "plugins.generic.thoth.register.error.log"
 msgstr "Erro ao registrar metadados no Thoth: {$reason}"
 
+msgid "plugins.generic.thoth.register.failed"
+msgstr "O registro no Thoth falhou."
+
+msgid "plugins.generic.thoth.register.partial"
+msgstr "O registro falhou e alguns registros podem ter permanecido no Thoth. Entre em contato com o suporte do Thoth antes de tentar novamente."
+
+msgid "plugins.generic.thoth.register.remoteError"
+msgstr "O Thoth retornou um erro durante o registro."
+
+msgid "plugins.generic.thoth.register.permissionDenied"
+msgstr "O Thoth recusou a solicitação de registro. Verifique as credenciais do plugin e as permissões no Thoth."
+
+msgid "plugins.generic.thoth.register.duplicateDoi"
+msgstr "O DOI já está cadastrado no Thoth."
+
+msgid "plugins.generic.thoth.register.unsupportedFormat"
+msgstr "O Thoth recusou o formato do conteúdo enviado."
+
+msgid "plugins.generic.thoth.register.errorTarget"
+msgstr "{$target}: {$reason}"
+
+msgid "plugins.generic.thoth.register.target.book"
+msgstr "Livro"
+
+msgid "plugins.generic.thoth.register.chapterError"
+msgstr "Erro ao registrar o capítulo {$chapter}: {$reason}"
+
+msgid "plugins.generic.thoth.register.bookError"
+msgstr "Erro ao registrar o livro: {$reason}"
+
+msgid "plugins.generic.thoth.register.bookErrorWithTitle"
+msgstr "Erro ao registrar o livro {$title}: {$reason}"
+
+msgid "plugins.generic.thoth.register.target.title"
+msgstr "Título"
+
+msgid "plugins.generic.thoth.register.target.publicationFormat"
+msgstr "Formato de publicação"
+
 msgid "plugins.generic.thoth.update"
 msgstr "Atualizar Metadados"
 
-msgid "plugins.generic.thoth.update.success"
-msgstr "Metadados atualizados com sucesso em Thoth."
-
 msgid "plugins.generic.thoth.update.success.log"
 msgstr "Metadados da submissão atualizados no Thoth."
-
-msgid "plugins.generic.thoth.update.error"
-msgstr "Houve um problema ao atualizar os metadados em Thoth. Por favor, tente mais tarde."
 
 msgid "plugins.generic.thoth.update.error.log"
 msgstr "Erro ao atualizar metadados no Thoth: {$reason}"
@@ -342,3 +363,33 @@ msgstr "Cancelado"
 
 msgid "plugins.generic.thoth.register.forthcomingNotice"
 msgstr "Observe que estes títulos serão marcados como \"Forthcoming\" na Thoth para permitir que a editora revise os metadados atuais no painel da Thoth. Os títulos ainda precisam ser definidos como \"Active\" na Thoth para serem incluídos nos fluxos de trabalho relacionados."
+
+msgid "plugins.generic.thoth.validation.doiExists"
+msgstr "Um trabalho com o DOI \"{$doi}\" já existe."
+
+msgid "plugins.generic.thoth.link"
+msgstr "Vincular"
+
+msgid "plugins.generic.thoth.link.confirm"
+msgstr "Deseja vincular este livro à submissão? Ao confirmar, os metadados do OMP serão sincronizados com o Thoth. Metadados e capítulos que só existem no Thoth podem ser removidos."
+
+msgid "plugins.generic.thoth.link.denied"
+msgstr "A credencial do plugin não tem permissão para editar obras neste selo editorial."
+
+msgid "plugins.generic.thoth.link.changed"
+msgstr "A submissão, a obra ou o selo editorial mudou. Abra novamente o formulário de registro e confira os dados."
+
+msgid "plugins.generic.thoth.link.usedByAnotherSubmission"
+msgstr "Esta obra já está vinculada a outra submissão nesta editora."
+
+msgid "plugins.generic.thoth.link.synchronizationFailed"
+msgstr "A obra foi vinculada, mas a sincronização dos metadados falhou. Use Atualizar metadados para tentar novamente."
+
+msgid "plugins.generic.thoth.register.publicationVersion"
+msgstr "Versão da publicação"
+
+msgid "plugins.generic.thoth.register.publicationVersion.description"
+msgstr "Esta publicação tem mais de uma versão. Selecione a versão cujos metadados deseja registrar na Thoth."
+
+msgid "plugins.generic.thoth.register.publicationVersion.option"
+msgstr "Versão {$version}"

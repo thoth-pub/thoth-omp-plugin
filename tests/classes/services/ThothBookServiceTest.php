@@ -1,6 +1,6 @@
 <?php
 
-require_once(__DIR__ . '/../../../vendor/autoload.php');
+require_once(__DIR__ . '/../../../autoload.php');
 /**
  * @file plugins/generic/thoth/tests/classes/services/ThothBookServiceTest.php
  *
@@ -329,7 +329,7 @@ class ThothBookServiceTest extends PKPTestCase
         $errors = $service->validate($mockPublication);
 
         $this->assertEquals([
-            '##plugins.generic.thoth.validation.doiExists##',
+            __('plugins.generic.thoth.validation.doiExists', ['doi' => 'https://doi.org/10.12345/10101010']),
         ], $errors);
     }
 
