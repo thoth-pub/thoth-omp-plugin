@@ -215,6 +215,29 @@ with a prefix, such as `THEMA:GTK` or `BISAC:EDU000000`.
 
 </details>
 
+## Bundled dependencies
+
+The installation package includes the PHP libraries below, including transitive dependencies.
+Composer installs these libraries during packaging and generates the bundled autoloader (MIT).
+
+| PHP package | Version | License |
+| --- | --- | --- |
+| `biblys/isbn` | 3.2.21 | MIT |
+| `guzzlehttp/guzzle` | 7.17.2 | MIT |
+| `guzzlehttp/promises` | 2.6.2 | MIT |
+| `guzzlehttp/psr7` | 2.13.6 | MIT |
+| `psr/http-client` | 1.0.3 | MIT |
+| `psr/http-factory` | 1.1.0 | MIT |
+| `psr/http-message` | 1.1 | MIT |
+| `ralouphie/getallheaders` | 3.0.3 | MIT |
+| `symfony/deprecation-contracts` | v3.0.2 | MIT |
+| `symfony/polyfill-php80` | v1.37.0 | MIT |
+| `thoth-pub/thoth-client-php` | 2.0.2 | Apache-2.0 |
+
+The package also includes a list of classification codes derived from EDItEUR's Thema 1.6.
+[Source data](https://www.editeur.org/files/Thema/1.6/v1.6_en/20250410_Thema_v1.6_en.json) ·
+[EDItEUR license terms](https://doi.org/10.4400/nwgj)
+
 ## Credits
 
 This plugin was idealized and sponsored by [Thoth Open Metadata](https://thoth.pub/).
