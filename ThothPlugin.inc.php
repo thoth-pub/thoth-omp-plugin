@@ -115,12 +115,11 @@ class ThothPlugin extends \PKP\plugins\GenericPlugin
                 $context = $request->getContext();
 
                 $this->import('ThothSettingsForm');
-                $form = new ThothSettingsForm($this, $context->getId());
+                $form = new ThothSettingsForm($this, $context->getId(), new ThothSettings(null, $context->getId()));
 
                 if ($request->getUserVar('save')) {
                     $form->readInputData();
-                    if ($form->validate()) {
-                        $form->execute();
+                    if ($form->validate() && $form->execute()) {
                         return new JSONMessage(true);
                     }
                 } else {

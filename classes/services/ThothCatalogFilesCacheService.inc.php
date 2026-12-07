@@ -20,7 +20,7 @@ class ThothCatalogFilesCacheService
 {
     public const TTL = 3600;
 
-    private const CONTEXT = 'thothCatalogFiles';
+    private const CONTEXT = 'thothCatalogFilesV2';
 
     public function get($publicationId)
     {
