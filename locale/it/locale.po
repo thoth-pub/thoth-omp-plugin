@@ -28,6 +28,9 @@ msgstr "Impossibile connettersi all'URL dell'API Thoth personalizzata. Verifica 
 msgid "plugins.generic.thoth.settings.token"
 msgstr "Token di accesso personale"
 
+msgid "plugins.generic.thoth.settings.savedToken"
+msgstr "È già salvato un token. Lascia vuoto questo campo per conservarlo. Inserisci un token se cambi l’indirizzo dell’API."
+
 msgid "plugins.generic.thoth.settings.invalidCredentials"
 msgstr "Token di accesso personale non valido"
 
@@ -69,6 +72,9 @@ msgstr "Si è verificato un problema durante la connessione a Thoth. Riprova pi�
 
 msgid "plugins.generic.thoth.status.unregistered"
 msgstr "Non registrato"
+
+msgid "plugins.generic.thoth.status.linkedStatusUnavailable"
+msgstr "Collegato. Stato non disponibile."
 
 msgid "plugins.generic.thoth.status.notFound"
 msgstr "Opera non trovata in Thoth"

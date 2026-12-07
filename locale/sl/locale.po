@@ -39,6 +39,9 @@ msgstr "Povezava z URL-jem API-ja Thoth po meri ni uspela. Preverite, ali je URL
 msgid "plugins.generic.thoth.settings.token"
 msgstr "Osebni dostopni žeton"
 
+msgid "plugins.generic.thoth.settings.savedToken"
+msgstr "Žeton je shranjen. Če ga želite obdržati, pustite polje prazno. Ob spremembi naslova API-ja vnesite žeton."
+
 msgid "plugins.generic.thoth.settings.invalidCredentials"
 msgstr "Neveljaven osebni dostopni žeton"
 
@@ -80,6 +83,9 @@ msgstr "Pri povezovanju s Thothom je prišlo do težave. Poskusite znova pozneje
 
 msgid "plugins.generic.thoth.status.unregistered"
 msgstr "Neregistrirano"
+
+msgid "plugins.generic.thoth.status.linkedStatusUnavailable"
+msgstr "Povezano. Stanje ni na voljo."
 
 msgid "plugins.generic.thoth.status.notFound"
 msgstr "Delo ni bilo najdeno v Thoth"

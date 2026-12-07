@@ -94,6 +94,7 @@ class ThothBookRegistrationServiceTest extends PKPTestCase
         $result = $service->register($this->publication, 'imprint', $this->submission);
 
         self::assertSame('work-id', $result->getWorkId());
+        self::assertSame(WorkStatus::FORTHCOMING, $result->getWorkStatus());
         self::assertSame(['cover-warning'], $result->getWarnings());
         self::assertSame(['create', 'metadata', 'persist'], $this->steps);
     }

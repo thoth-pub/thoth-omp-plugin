@@ -29,7 +29,10 @@
 
 	{fbvFormArea id="thothSettings"}
 		{fbvFormSection title="plugins.generic.thoth.settings.token"}
-			{fbvElement type="text" password="true" id="token" label="plugins.generic.thoth.settings.token" value=$token required="true" size=$fbvStyles.size.MEDIUM}
+			{fbvElement type="text" password="true" autocomplete="new-password" id="token" label="plugins.generic.thoth.settings.token" required=!$hasSavedThothToken size=$fbvStyles.size.MEDIUM}
+			{if $hasSavedThothToken}
+				<p>{translate key="plugins.generic.thoth.settings.savedToken"}</p>
+			{/if}
 		{/fbvFormSection}
 
 		{fbvFormSection list="true" title="plugins.generic.thoth.settings.customThothApi"}

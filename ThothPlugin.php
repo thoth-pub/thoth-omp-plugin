@@ -20,6 +20,7 @@ namespace APP\plugins\generic\thoth;
 
 require_once __DIR__ . '/autoload.php';
 
+use APP\plugins\generic\thoth\classes\config\ThothSettings;
 use APP\plugins\generic\thoth\classes\hooks\HookRegistrant;
 use PKP\core\JSONMessage;
 use PKP\linkAction\LinkAction;
@@ -91,12 +92,11 @@ class ThothPlugin extends \PKP\plugins\GenericPlugin
         }
 
         $context = $request->getContext();
-        $form = new ThothSettingsForm($this, $context->getId());
+        $form = new ThothSettingsForm($this, new ThothSettings(null, $context->getId()));
 
         if ($request->getUserVar('save')) {
             $form->readInputData();
-            if ($form->validate()) {
-                $form->execute();
+            if ($form->validate() && $form->execute()) {
                 return new JSONMessage(true);
             }
         } else {

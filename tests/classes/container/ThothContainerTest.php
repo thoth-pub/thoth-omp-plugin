@@ -35,11 +35,14 @@ class ThothContainerTest extends PKPTestCase
     public function testConfigurationAndClientsUseTheirOwnContext(): void
     {
         $settingsDao = $this->createMock(\PKP\plugins\PluginSettingsDAO::class);
-        $settingsDao->method('getSetting')->willReturnCallback(fn ($contextId, $plugin, $name) => [
-            'customThothApi' => false,
-            'customThothApiUrl' => 'context-' . $contextId,
-            'token' => '',
-        ][$name]);
+        $settingsDao->method('retrieve')->willReturnCallback(function ($query, $bindings) {
+            yield (object) [
+                'setting_name' => 'customThothApiUrl',
+                'setting_value' => 'context-' . $bindings[0],
+                'setting_type' => 'string',
+            ];
+        });
+        $settingsDao->method('convertFromDB')->willReturnArgument(0);
         \PKP\db\DAORegistry::registerDAO('PluginSettingsDAO', $settingsDao);
         $first = ThothContainer::getInstance(3001);
         $second = ThothContainer::getInstance(3002);

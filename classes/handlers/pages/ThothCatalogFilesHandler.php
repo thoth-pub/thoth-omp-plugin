@@ -58,19 +58,12 @@ class ThothCatalogFilesHandler extends Handler
             return $catalogFiles;
         }
 
-        $catalogFiles = $this->getCatalogFiles($submission, $publication, $catalogFileService);
-        $cacheService->set($publication->getId(), $catalogFiles);
-
-        return $catalogFiles;
-    }
-
-    private function getCatalogFiles($submission, $publication, $catalogFileService): array
-    {
         $catalogFiles = [
             'monograph' => [],
             'chapters' => [],
         ];
 
+        $cacheable = true;
         try {
             $catalogFiles['monograph'] = $this->addRepresentationIds(
                 $catalogFileService->getFilesByWorkId($submission->getData('thothWorkId')),
@@ -78,14 +71,23 @@ class ThothCatalogFilesHandler extends Handler
             );
         } catch (Exception $e) {
             ThothErrorFormatter::log($e, ['action' => __METHOD__]);
+            $cacheable = false;
         }
 
         $chapters = DAORegistry::getDAO('ChapterDAO')->getByPublicationId($publication->getId())->toAssociativeArray();
         foreach ($chapters as $chapter) {
             $chapterFiles = $this->getChapterFiles($chapter, $catalogFileService);
-            if (!empty($chapterFiles)) {
+            if ($chapterFiles === null) {
+                $cacheable = false;
+            } elseif ($chapterFiles) {
                 $catalogFiles['chapters'][$chapter->getId()] = $chapterFiles;
             }
+        }
+
+        if ($cacheable) {
+            $cacheService->set($publication->getId(), $catalogFiles);
+        } else {
+            $catalogFiles['cacheable'] = false;
         }
 
         return $catalogFiles;
@@ -105,7 +107,7 @@ class ThothCatalogFilesHandler extends Handler
         return $publication->getData('status') === STATUS_PUBLISHED;
     }
 
-    private function getChapterFiles($chapter, $catalogFileService): array
+    private function getChapterFiles($chapter, $catalogFileService): ?array
     {
         $doi = $chapter->getStoredPubId('doi');
         if (!$doi) {
@@ -121,7 +123,7 @@ class ThothCatalogFilesHandler extends Handler
             return $catalogFileService->getFilesByWorkId($this->getThothWorkId($thothChapter));
         } catch (Exception $e) {
             ThothErrorFormatter::log($e, ['action' => __METHOD__]);
-            return [];
+            return null;
         }
     }
 

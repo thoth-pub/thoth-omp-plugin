@@ -18,9 +18,9 @@
 
 namespace APP\plugins\generic\thoth;
 
+use APP\plugins\generic\thoth\classes\config\ThothSettings;
 use APP\plugins\generic\thoth\classes\security\ThothApiUrlValidator;
 use APP\template\TemplateManager;
-use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use PKP\form\Form;
 use PKP\form\validation\FormValidatorCSRF;
@@ -42,7 +42,7 @@ class ThothSettingsForm extends Form
 
     public function __construct(
         private ThothPlugin $plugin,
-        private int $contextId
+        private ThothSettings $settings
     ) {
         parent::__construct($plugin->getTemplateResource('settingsForm.tpl'));
 
@@ -82,7 +82,7 @@ class ThothSettingsForm extends Form
             'optional',
             'plugins.generic.thoth.settings.customThothApiUrl.unreachable',
             function ($customThothApiUrl) {
-                if (!$this->getData('customThothApi')) {
+                if (!$this->getData('customThothApi') || !$this->hasApiDestinationChanged()) {
                     return true;
                 }
                 return $this->validateCustomThothApiUrl(trim($customThothApiUrl));
@@ -94,26 +94,27 @@ class ThothSettingsForm extends Form
             'token',
             'required',
             'plugins.generic.thoth.settings.invalidCredentials',
-            fn ($token) => $this->validateCredentials(trim($token))
+            function ($token) {
+                if (!is_string($token)) {
+                    return false;
+                }
+                $token = trim($token);
+                if ($token === '') {
+                    $stored = $this->settings->getStoredSettings();
+                    return !empty($stored['token']) && !$this->hasApiDestinationChanged($stored);
+                }
+
+                return $this->validateCredentials($token);
+            }
         ));
     }
 
     public function initData(): void
     {
-        foreach (self::SETTINGS as $setting) {
-            $value = $this->plugin->getSetting($this->contextId, $setting);
-            if ($setting === 'token' && $value) {
-                try {
-                    $value = Crypt::decrypt($value);
-                } catch (DecryptException $exception) {
-                    $value = '';
-                }
-            }
-            $this->setData(
-                $setting,
-                $value
-            );
-        }
+        $this->setData('token', '');
+        $stored = $this->settings->getStoredSettings();
+        $this->setData('customThothApi', $stored['customThothApi'] ?? null);
+        $this->setData('customThothApiUrl', $stored['customThothApiUrl'] ?? null);
     }
 
     public function readInputData(): void
@@ -125,18 +126,35 @@ class ThothSettingsForm extends Form
     {
         $templateMgr = TemplateManager::getManager($request);
         $templateMgr->assign('pluginName', $this->plugin->getName());
+        $templateMgr->assign('hasSavedThothToken', !empty($this->settings->getStoredSettings()['token']));
+        $this->setData('token', '');
         return parent::fetch($request, $template, $display);
     }
 
-    public function execute(...$functionArgs): void
+    public function execute(...$functionArgs): bool
     {
-        $this->setData('token', Crypt::encrypt(trim($this->getData('token'))));
-
-        foreach (self::SETTINGS as $setting) {
-            $this->plugin->updateSetting($this->contextId, $setting, trim($this->getData($setting)), 'string');
+        $token = trim((string) $this->getData('token'));
+        $saved = $this->settings->save(
+            (bool) $this->getData('customThothApi'),
+            trim((string) $this->getData('customThothApiUrl')),
+            $token === '' ? null : Crypt::encrypt($token)
+        );
+        if (!$saved) {
+            $this->addError('token', __('plugins.generic.thoth.settings.invalidCredentials'));
+            return false;
         }
 
         parent::execute(...$functionArgs);
+        return true;
+    }
+
+    private function hasApiDestinationChanged(?array $stored = null): bool
+    {
+        return $this->settings->hasApiDestinationChanged(
+            $stored ?? $this->settings->getStoredSettings(),
+            (bool) $this->getData('customThothApi'),
+            trim((string) $this->getData('customThothApiUrl'))
+        );
     }
 
     private function validateCredentials(string $token): bool
